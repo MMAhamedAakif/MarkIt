@@ -40,7 +40,15 @@ MARK syncs your achievements across devices through Supabase. Sign up or log in 
      using (auth.uid() = user_id);
    ```
 
-3. Create a **private** Storage bucket named `photos`, then add this policy on `storage.objects` so users can only manage their own folder:
+3. In the Supabase SQL editor, create the **private** Storage bucket named `photos`:
+
+   ```sql
+   insert into storage.buckets (id, name, public)
+   values ('photos', 'photos', false)
+   on conflict (id) do update set public = false;
+   ```
+
+   Then add this policy on `storage.objects` so users can only manage their own folder:
 
    ```sql
    create policy "Users can manage their own photos"

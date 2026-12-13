@@ -19,6 +19,14 @@ function throwOnError(error: { message: string } | null): void {
   if (error) throw new Error(error.message)
 }
 
+function throwOnStorageError(error: { message: string } | null): void {
+  if (!error) return
+  if (error.message.toLowerCase().includes('bucket not found')) {
+    throw new Error('The private "photos" bucket is missing. Create it in your Supabase project, then retry this action.')
+  }
+  throw new Error(error.message)
+}
+
 function rowToEntry(row: EntryRow, photoUrl?: string): Entry {
   return {
     id: row.id,
@@ -35,7 +43,7 @@ async function signPhoto(photoPath: string): Promise<string> {
   const { data, error } = await getSupabaseClient()
     .storage.from(PHOTO_BUCKET)
     .createSignedUrl(photoPath, 60 * 60)
-  throwOnError(error)
+  throwOnStorageError(error)
   if (!data?.signedUrl) throw new Error('Could not create a viewing link for an achievement photo.')
   return data.signedUrl
 }
@@ -79,7 +87,7 @@ export async function saveEntry(entry: Entry, userId: string): Promise<void> {
       contentType: 'image/jpeg',
       upsert: true,
     })
-    throwOnError(error)
+    throwOnStorageError(error)
   }
 
   const { error } = await client.from('entries').upsert({
@@ -95,7 +103,7 @@ export async function saveEntry(entry: Entry, userId: string): Promise<void> {
 
   if (previousPhotoPath && previousPhotoPath !== nextPhotoPath) {
     const { error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([previousPhotoPath])
-    throwOnError(removeError)
+    throwOnStorageError(removeError)
   }
 }
 
@@ -114,7 +122,7 @@ export async function deleteEntry(id: string, userId: string): Promise<void> {
 
   if (existing?.photo_path) {
     const { error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([existing.photo_path])
-    throwOnError(removeError)
+    throwOnStorageError(removeError)
   }
 }
 
