@@ -1,6 +1,6 @@
 import type { Entry } from '../types'
 
-type BackupEntry = Omit<Entry, 'photo'> & { photo?: string }
+type BackupEntry = Omit<Entry, 'photo' | 'photoPath' | 'photoUrl' | 'removePhoto'> & { photo?: string }
 type BackupFile = { version: 1; entries: BackupEntry[] }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,8 +28,12 @@ function dataUrlToBlob(value: string): Blob {
 }
 
 export async function createBackup(entries: Entry[]): Promise<string> {
-  const serialized: BackupEntry[] = await Promise.all(entries.map(async ({ photo, ...entry }) => ({
-    ...entry,
+  const serialized: BackupEntry[] = await Promise.all(entries.map(async ({ id, date, message, note, createdAt, photo }) => ({
+    id,
+    date,
+    message,
+    createdAt,
+    ...(note ? { note } : {}),
     ...(photo ? { photo: await photoToDataUrl(photo) } : {}),
   })))
   const backup: BackupFile = { version: 1, entries: serialized }

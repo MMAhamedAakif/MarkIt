@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import type { Entry } from '../types'
 import { formatDate } from '../lib/dates'
@@ -7,22 +7,11 @@ type Props = {
   entry: Entry
   onEdit: (entry: Entry) => void
   onDelete: (id: string) => void
-  onPhotoClick: (photo: Blob) => void
+  onPhotoClick: (photoUrl: string) => void
 }
 
 export default function TimelineItem({ entry, onEdit, onDelete, onPhotoClick }: Props) {
   const [confirming, setConfirming] = useState(false)
-  const [photoUrl, setPhotoUrl] = useState<string>()
-
-  useEffect(() => {
-    if (!entry.photo) {
-      setPhotoUrl(undefined)
-      return
-    }
-    const url = URL.createObjectURL(entry.photo)
-    setPhotoUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [entry.photo])
 
   return (
     <article className="timeline-item">
@@ -47,9 +36,9 @@ export default function TimelineItem({ entry, onEdit, onDelete, onPhotoClick }: 
         </div>
         <h3 className="entry-message">{entry.message}</h3>
         {entry.note && <p className="entry-note">{entry.note}</p>}
-        {entry.photo && photoUrl && (
-          <button type="button" className="entry-photo-button" onClick={() => onPhotoClick(entry.photo!)} aria-label="View achievement photo">
-            <img className="entry-photo" src={photoUrl} alt="" />
+        {entry.photoUrl && (
+          <button type="button" className="entry-photo-button" onClick={() => onPhotoClick(entry.photoUrl!)} aria-label="View achievement photo">
+            <img className="entry-photo" src={entry.photoUrl} alt="" />
             <span>View photo</span>
           </button>
         )}

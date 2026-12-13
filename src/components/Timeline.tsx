@@ -8,7 +8,7 @@ type Props = {
   selectedDate: string | null
   onEdit: (entry: Entry) => void
   onDelete: (id: string) => void
-  onPhotoClick: (photo: Blob) => void
+  onPhotoClick: (photoUrl: string) => void
   onAdd: () => void
 }
 

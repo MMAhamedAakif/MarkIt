@@ -1,44 +1,135 @@
-import { openDB, type DBSchema } from 'idb'
 import type { Entry } from '../types'
+import { getLegacyEntries } from './legacyDb'
+import { getSupabaseClient } from './supabase'
 
-interface MarkDatabase extends DBSchema {
-  entries: {
-    key: string
-    value: Entry
+type EntryRow = {
+  id: string
+  user_id: string
+  date: string
+  message: string
+  note: string | null
+  photo_path: string | null
+  created_at: string
+}
+
+const ENTRY_COLUMNS = 'id,user_id,date,message,note,photo_path,created_at'
+const PHOTO_BUCKET = 'photos'
+
+function throwOnError(error: { message: string } | null): void {
+  if (error) throw new Error(error.message)
+}
+
+function rowToEntry(row: EntryRow, photoUrl?: string): Entry {
+  return {
+    id: row.id,
+    date: row.date,
+    message: row.message,
+    createdAt: row.created_at,
+    ...(row.note ? { note: row.note } : {}),
+    ...(row.photo_path ? { photoPath: row.photo_path } : {}),
+    ...(photoUrl ? { photoUrl } : {}),
   }
 }
 
-const DATABASE_NAME = 'mark-achievements'
-const STORE_NAME = 'entries'
-const DATABASE_VERSION = 1
-
-const database = openDB<MarkDatabase>(DATABASE_NAME, DATABASE_VERSION, {
-  upgrade(db) {
-    if (!db.objectStoreNames.contains(STORE_NAME)) {
-      db.createObjectStore(STORE_NAME, { keyPath: 'id' })
-    }
-  },
-})
-
-export async function getEntries(): Promise<Entry[]> {
-  const entries = await (await database).getAll(STORE_NAME)
-  return entries.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+async function signPhoto(photoPath: string): Promise<string> {
+  const { data, error } = await getSupabaseClient()
+    .storage.from(PHOTO_BUCKET)
+    .createSignedUrl(photoPath, 60 * 60)
+  throwOnError(error)
+  if (!data?.signedUrl) throw new Error('Could not create a viewing link for an achievement photo.')
+  return data.signedUrl
 }
 
-export async function saveEntry(entry: Entry): Promise<void> {
-  await (await database).put(STORE_NAME, entry)
+export async function getEntries(userId: string): Promise<Entry[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('entries')
+    .select(ENTRY_COLUMNS)
+    .eq('user_id', userId)
+    .order('date', { ascending: false })
+    .order('created_at', { ascending: false })
+  throwOnError(error)
+
+  const rows = (data ?? []) as EntryRow[]
+  return Promise.all(rows.map(async (row) => rowToEntry(
+    row,
+    row.photo_path ? await signPhoto(row.photo_path) : undefined,
+  )))
 }
 
-export async function deleteEntry(id: string): Promise<void> {
-  await (await database).delete(STORE_NAME, id)
+export async function saveEntry(entry: Entry, userId: string): Promise<void> {
+  const client = getSupabaseClient()
+  const { data: existing, error: existingError } = await client
+    .from('entries')
+    .select('photo_path')
+    .eq('id', entry.id)
+    .eq('user_id', userId)
+    .maybeSingle()
+  throwOnError(existingError)
+
+  const previousPhotoPath = existing?.photo_path ?? null
+  const nextPhotoPath = entry.photo
+    ? `${userId}/${entry.id}.jpg`
+    : entry.removePhoto
+      ? null
+      : entry.photoPath ?? previousPhotoPath
+
+  if (entry.photo) {
+    const photoPath = `${userId}/${entry.id}.jpg`
+    const { error } = await client.storage.from(PHOTO_BUCKET).upload(photoPath, entry.photo, {
+      contentType: 'image/jpeg',
+      upsert: true,
+    })
+    throwOnError(error)
+  }
+
+  const { error } = await client.from('entries').upsert({
+    id: entry.id,
+    user_id: userId,
+    date: entry.date,
+    message: entry.message,
+    note: entry.note ?? null,
+    photo_path: nextPhotoPath,
+    created_at: entry.createdAt,
+  })
+  throwOnError(error)
+
+  if (previousPhotoPath && previousPhotoPath !== nextPhotoPath) {
+    const { error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([previousPhotoPath])
+    throwOnError(removeError)
+  }
 }
 
-export async function importEntries(entries: Entry[]): Promise<void> {
-  const db = await database
-  const tx = db.transaction(STORE_NAME, 'readwrite')
-  await Promise.all([...entries.map((entry) => tx.store.put(entry)), tx.done])
+export async function deleteEntry(id: string, userId: string): Promise<void> {
+  const client = getSupabaseClient()
+  const { data: existing, error: existingError } = await client
+    .from('entries')
+    .select('photo_path')
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle()
+  throwOnError(existingError)
+
+  const { error } = await client.from('entries').delete().eq('id', id).eq('user_id', userId)
+  throwOnError(error)
+
+  if (existing?.photo_path) {
+    const { error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([existing.photo_path])
+    throwOnError(removeError)
+  }
 }
 
-export async function exportEntries(): Promise<Entry[]> {
-  return getEntries()
+export async function importEntries(entries: Entry[], userId: string): Promise<void> {
+  for (const entry of entries) {
+    await saveEntry(entry, userId)
+  }
+}
+
+export async function importLegacyEntries(userId: string): Promise<number> {
+  const entries = await getLegacyEntries()
+  await importEntries(entries, userId)
+  return entries.length
+}
+
+export async function exportEntries(userId: string): Promise<Entry[]> {
+  return getEntries(userId)
 }

@@ -980,6 +980,147 @@ textarea:focus-visible {
   animation: spin 850ms linear infinite;
 }
 
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+.auth-brand {
+  margin-bottom: 24px;
+}
+
+.auth-card {
+  width: min(100%, 410px);
+  padding: 30px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.auth-card > .eyebrow {
+  margin-bottom: 8px;
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: 25px;
+  letter-spacing: -0.045em;
+}
+
+.auth-description,
+.auth-sync-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.auth-description {
+  margin: 9px 0 22px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-form .field-label:not(:first-child) {
+  margin-top: 15px;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 21px;
+}
+
+.auth-switch {
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.auth-switch button {
+  padding: 0;
+  border: 0;
+  color: var(--green-dark);
+  background: transparent;
+  font-weight: 700;
+}
+
+.auth-notice {
+  margin: 12px 0 0;
+  color: var(--green-dark);
+  font-size: 11px;
+}
+
+.auth-sync-note {
+  max-width: 360px;
+  margin: 16px 0 0;
+  text-align: center;
+}
+
+.auth-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.help-guide {
+  position: relative;
+}
+
+.help-guide summary {
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--muted-strong);
+  font-size: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.help-guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-guide summary:hover {
+  color: var(--green-dark);
+  background: var(--green-light);
+}
+
+.help-guide-content {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(330px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.help-guide-content strong {
+  font-size: 12px;
+}
+
+.help-guide-content p {
+  margin: 8px 0 0;
+  color: var(--muted-strong);
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -1031,6 +1172,31 @@ textarea:focus-visible {
 
   .top-actions {
     gap: 1px;
+  }
+
+  .help-guide summary {
+    width: 32px;
+    padding: 8px;
+    overflow: hidden;
+    font-size: 0;
+    text-align: center;
+  }
+
+  .help-guide summary::before {
+    content: "?";
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .button-quiet.legacy-import-button,
+  .button-quiet.logout-button {
+    width: 34px;
+    padding: 0;
+  }
+
+  .legacy-import-button span,
+  .logout-button span {
+    display: none;
   }
 
   .button-quiet.backup-button {

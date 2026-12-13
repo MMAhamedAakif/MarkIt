@@ -34,7 +34,7 @@ export default function CommitForm({ open, initialEntry, onClose, onSave }: Prop
   const [date, setDate] = useState(() => initialEntry?.date ?? toLocalDateString(new Date()))
   const [photo, setPhoto] = useState<Blob | undefined>(initialEntry?.photo)
   const [removePhoto, setRemovePhoto] = useState(false)
-  const [photoPreview, setPhotoPreview] = useState<string | undefined>(() => initialEntry?.photo ? URL.createObjectURL(initialEntry.photo) : undefined)
+  const [photoPreview, setPhotoPreview] = useState<string | undefined>(() => initialEntry?.photoUrl ?? (initialEntry?.photo ? URL.createObjectURL(initialEntry.photo) : undefined))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const previewUrlRef = useRef(photoPreview)
@@ -93,6 +93,8 @@ export default function CommitForm({ open, initialEntry, onClose, onSave }: Prop
         message: message.trim(),
         ...(note.trim() ? { note: note.trim() } : {}),
         ...(!removePhoto && photo ? { photo } : {}),
+        ...(!removePhoto && initialEntry?.photoPath ? { photoPath: initialEntry.photoPath } : {}),
+        ...(removePhoto ? { removePhoto: true } : {}),
         createdAt: initialEntry?.createdAt ?? new Date().toISOString(),
       })
       onClose()

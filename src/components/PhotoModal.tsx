@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { X } from 'lucide-react'
 
-type Props = { photo: Blob; onClose: () => void }
+type Props = { photoUrl: string; onClose: () => void }
 
-export default function PhotoModal({ photo, onClose }: Props) {
-  const [source] = useState(() => URL.createObjectURL(photo))
-
+export default function PhotoModal({ photoUrl, onClose }: Props) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
@@ -13,9 +11,8 @@ export default function PhotoModal({ photo, onClose }: Props) {
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
-      URL.revokeObjectURL(source)
     }
-  }, [onClose, source])
+  }, [onClose])
 
   return (
     <div className="modal-backdrop photo-backdrop" role="presentation" onClick={onClose}>
@@ -23,7 +20,7 @@ export default function PhotoModal({ photo, onClose }: Props) {
         <button className="icon-button photo-close" type="button" onClick={onClose} aria-label="Close photo">
           <X size={20} />
         </button>
-        <img src={source} alt="Achievement" />
+        <img src={photoUrl} alt="Achievement" />
       </div>
     </div>
   )

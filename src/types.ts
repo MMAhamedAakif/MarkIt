@@ -4,6 +4,9 @@ export type Entry = {
   message: string
   note?: string
   photo?: Blob
+  photoPath?: string
+  photoUrl?: string
+  removePhoto?: boolean
   createdAt: string
 }
 
