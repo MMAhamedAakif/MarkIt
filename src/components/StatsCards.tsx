@@ -12,7 +12,7 @@ const cards = [
 
 export default function StatsCards({ stats }: Props) {
   return (
-    <section className="stats-grid" aria-label="Achievement statistics">
+    <section id="stats" className="stats-grid" aria-label="Achievement statistics">
       {cards.map(({ key, label, icon: Icon, color }) => (
         <article className="stat-card" key={key}>
           <div className={`stat-icon ${color}`}><Icon size={18} strokeWidth={2} /></div>

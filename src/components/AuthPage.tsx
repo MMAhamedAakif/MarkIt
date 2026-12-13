@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Leaf, LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
 import { getSupabaseClient } from '../lib/supabase'
 
 type Props = { initialError?: string }
@@ -36,8 +36,7 @@ export default function AuthPage({ initialError = '' }: Props) {
   return (
     <main className="auth-page">
       <a className="brand auth-brand" href="#" aria-label="MARK home">
-        <span className="brand-mark"><Leaf size={17} fill="currentColor" /></span>
-        <span>MARK</span>
+        <span>MA<span>RK</span></span>
       </a>
       <section className="auth-card">
         <p className="eyebrow">{isSignUp ? 'START YOUR JOURNAL' : 'WELCOME BACK'}</p>

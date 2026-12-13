@@ -48,7 +48,7 @@ export default function Heatmap({ entries, selectedDate, onSelectDate }: Props) 
   })
 
   return (
-    <section className="panel heatmap-panel" aria-labelledby="activity-title">
+    <section id="heatmap" className="panel heatmap-panel" aria-labelledby="activity-title">
       <div className="panel-heading">
         <div>
           <p className="eyebrow">YOUR YEAR AT A GLANCE</p>

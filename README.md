@@ -4,6 +4,8 @@ A personal achievement journal for noticing how far you've come. Every win count
 
 MARK syncs your achievements across devices through Supabase. Sign up or log in with an email and password; your session is remembered on the device. Entries and their private photos belong to your account.
 
+The interface defaults to light mode. Use the round sun/moon control in the navigation to switch themes; your choice is saved on that device. You can optionally add a profile photo, stored privately in the `photos` bucket.
+
 ## Supabase setup
 
 1. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from your Supabase project's API settings.

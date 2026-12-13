@@ -21,7 +21,7 @@ export default function Timeline({ entries, selectedDate, onEdit, onDelete, onPh
   }, [])
 
   return (
-    <section className="panel timeline-panel" aria-labelledby="timeline-title">
+    <section id="timeline" className="panel timeline-panel" aria-labelledby="timeline-title">
       <div className="panel-heading timeline-heading">
         <div>
           <p className="eyebrow">{selectedDate ? 'A DAY WORTH REMEMBERING' : 'YOUR STORY SO FAR'}</p>
