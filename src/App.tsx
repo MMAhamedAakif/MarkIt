@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Moon, Sun, Upload, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Upload, X } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import AuthPage from './components/AuthPage'
 import CommitForm from './components/CommitForm'
