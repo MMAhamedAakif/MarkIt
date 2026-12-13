@@ -19,6 +19,17 @@ function throwOnError(error: { message: string } | null): void {
   if (error) throw new Error(error.message)
 }
 
+async function getAuthenticatedUserId(): Promise<string> {
+  const { data, error } = await getSupabaseClient().auth.getUser()
+  throwOnError(error)
+  if (!data.user) throw new Error('You must be logged in to access your achievements.')
+  return data.user.id
+}
+
+function getPhotoPath(userId: string, entryId: string): string {
+  return `${userId}/${entryId}.jpg`
+}
+
 function throwOnStorageError(error: { message: string } | null): void {
   if (!error) return
   if (error.message.toLowerCase().includes('bucket not found')) {
@@ -27,14 +38,14 @@ function throwOnStorageError(error: { message: string } | null): void {
   throw new Error(error.message)
 }
 
-function rowToEntry(row: EntryRow, photoUrl?: string): Entry {
+function rowToEntry(row: EntryRow, photoPath?: string, photoUrl?: string): Entry {
   return {
     id: row.id,
     date: row.date,
     message: row.message,
     createdAt: row.created_at,
     ...(row.note ? { note: row.note } : {}),
-    ...(row.photo_path ? { photoPath: row.photo_path } : {}),
+    ...(photoPath ? { photoPath } : {}),
     ...(photoUrl ? { photoUrl } : {}),
   }
 }
@@ -48,7 +59,8 @@ async function signPhoto(photoPath: string): Promise<string> {
   return data.signedUrl
 }
 
-export async function getEntries(userId: string): Promise<Entry[]> {
+export async function getEntries(): Promise<Entry[]> {
+  const userId = await getAuthenticatedUserId()
   const { data, error } = await getSupabaseClient()
     .from('entries')
     .select(ENTRY_COLUMNS)
@@ -58,13 +70,14 @@ export async function getEntries(userId: string): Promise<Entry[]> {
   throwOnError(error)
 
   const rows = (data ?? []) as EntryRow[]
-  return Promise.all(rows.map(async (row) => rowToEntry(
-    row,
-    row.photo_path ? await signPhoto(row.photo_path) : undefined,
-  )))
+  return Promise.all(rows.map(async (row) => {
+    if (!row.photo_path) return rowToEntry(row)
+    const photoPath = getPhotoPath(userId, row.id)
+    return rowToEntry(row, photoPath, await signPhoto(photoPath))
+  }))
 }
 
-export async function saveEntry(entry: Entry, userId: string): Promise<void> {
+async function saveEntryForUser(entry: Entry, userId: string): Promise<void> {
   const client = getSupabaseClient()
   const { data: existing, error: existingError } = await client
     .from('entries')
@@ -74,15 +87,15 @@ export async function saveEntry(entry: Entry, userId: string): Promise<void> {
     .maybeSingle()
   throwOnError(existingError)
 
-  const previousPhotoPath = existing?.photo_path ?? null
+  const previousPhotoPath = existing?.photo_path ? getPhotoPath(userId, entry.id) : null
+  const photoPath = getPhotoPath(userId, entry.id)
   const nextPhotoPath = entry.photo
-    ? `${userId}/${entry.id}.jpg`
+    ? photoPath
     : entry.removePhoto
       ? null
-      : entry.photoPath ?? previousPhotoPath
+      : previousPhotoPath
 
   if (entry.photo) {
-    const photoPath = `${userId}/${entry.id}.jpg`
     const { error } = await client.storage.from(PHOTO_BUCKET).upload(photoPath, entry.photo, {
       contentType: 'image/jpeg',
       upsert: true,
@@ -107,7 +120,12 @@ export async function saveEntry(entry: Entry, userId: string): Promise<void> {
   }
 }
 
-export async function deleteEntry(id: string, userId: string): Promise<void> {
+export async function saveEntry(entry: Entry): Promise<void> {
+  await saveEntryForUser(entry, await getAuthenticatedUserId())
+}
+
+export async function deleteEntry(id: string): Promise<void> {
+  const userId = await getAuthenticatedUserId()
   const client = getSupabaseClient()
   const { data: existing, error: existingError } = await client
     .from('entries')
@@ -121,23 +139,25 @@ export async function deleteEntry(id: string, userId: string): Promise<void> {
   throwOnError(error)
 
   if (existing?.photo_path) {
-    const { error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([existing.photo_path])
+    const photoPath = getPhotoPath(userId, id)
+    const { error: removeError } = await client.storage.from(PHOTO_BUCKET).remove([photoPath])
     throwOnStorageError(removeError)
   }
 }
 
-export async function importEntries(entries: Entry[], userId: string): Promise<void> {
+export async function importEntries(entries: Entry[]): Promise<void> {
+  const userId = await getAuthenticatedUserId()
   for (const entry of entries) {
-    await saveEntry(entry, userId)
+    await saveEntryForUser(entry, userId)
   }
 }
 
-export async function importLegacyEntries(userId: string): Promise<number> {
+export async function importLegacyEntries(): Promise<number> {
   const entries = await getLegacyEntries()
-  await importEntries(entries, userId)
+  await importEntries(entries)
   return entries.length
 }
 
-export async function exportEntries(userId: string): Promise<Entry[]> {
-  return getEntries(userId)
+export async function exportEntries(): Promise<Entry[]> {
+  return getEntries()
 }

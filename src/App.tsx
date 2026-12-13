@@ -44,7 +44,7 @@ function App() {
   const legacyImported = Boolean(userId && localStorage.getItem(`mark-legacy-imported:${userId}`) === 'true')
 
   const refreshEntries = async () => {
-    if (userId) setEntries(await getEntries(userId))
+    if (userId) setEntries(await getEntries())
   }
 
   useEffect(() => {
@@ -82,7 +82,7 @@ function App() {
     let active = true
     void (async () => {
       try {
-        const loadedEntries = await getEntries(userId)
+        const loadedEntries = await getEntries()
         if (active) {
           setEntries(loadedEntries)
           setError('')
@@ -126,7 +126,7 @@ function App() {
   const handleSave = async (entry: Entry) => {
     if (!userId) throw new Error('Please log in to save your wins.')
     try {
-      await saveEntry(entry, userId)
+      await saveEntry(entry)
     } catch (reason) {
       try {
         await refreshEntries()
@@ -143,7 +143,7 @@ function App() {
   const handleDelete = async (id: string) => {
     try {
       if (!userId) throw new Error('Please log in to delete your wins.')
-      await deleteEntry(id, userId)
+      await deleteEntry(id)
       await refreshEntries()
       setNotice('Achievement deleted.')
       setError('')
@@ -160,7 +160,7 @@ function App() {
   const handleExport = async () => {
     try {
       if (!userId) throw new Error('Please log in to export your wins.')
-      const backup = await createBackup(await exportEntries(userId))
+      const backup = await createBackup(await exportEntries())
       const url = URL.createObjectURL(new Blob([backup], { type: 'application/json' }))
       const link = document.createElement('a')
       link.href = url
@@ -181,7 +181,7 @@ function App() {
     try {
       if (!userId) throw new Error('Please log in to import your wins.')
       const parsed = parseBackup(JSON.parse(await file.text()))
-      await importEntries(parsed, userId)
+      await importEntries(parsed)
       await refreshEntries()
       setNotice(`${parsed.length} ${parsed.length === 1 ? 'achievement' : 'achievements'} imported. Matching IDs were updated.`)
       setError('')
@@ -194,7 +194,7 @@ function App() {
     if (!userId) return
     setImportingLegacy(true)
     try {
-      const importedCount = await importLegacyEntries(userId)
+      const importedCount = await importLegacyEntries()
       localStorage.setItem(`mark-legacy-imported:${userId}`, 'true')
       setLegacyImportVersion((version) => version + 1)
       await refreshEntries()
