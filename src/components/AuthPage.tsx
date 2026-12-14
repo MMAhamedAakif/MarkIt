@@ -36,7 +36,7 @@ export default function AuthPage({ initialError = '' }: Props) {
   return (
     <main className="auth-page">
       <a className="brand auth-brand" href="#" aria-label="MARK home">
-        <span>MA<span>RK</span></span>
+        <span className="brand-wordmark">MARK</span>
       </a>
       <section className="auth-card">
         <p className="eyebrow">{isSignUp ? 'START YOUR JOURNAL' : 'WELCOME BACK'}</p>

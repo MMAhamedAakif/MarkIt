@@ -6,6 +6,12 @@ MARK syncs your achievements across devices through Supabase. Sign up or log in 
 
 The interface defaults to light mode. Use the round sun/moon control in the navigation to switch themes; your choice is saved on that device. You can optionally add a profile photo, stored privately in the `photos` bucket.
 
+## Journal experience
+
+The timeline is grouped into horizontal date rows. Each date has a compact, swipeable row of wins with photo thumbnails, notes, and times; use **Today’s wins** at the top to add something from today. If a row is wider than the screen, scroll it sideways. Selecting a heatmap square takes you to and highlights that date’s row.
+
+The heatmap uses five green activity levels and includes a less-to-more legend. The sun/moon theme toggle switches between light and dark colors. Sections and cards reveal as you scroll, the hero and stats animate on load, and saving a win adds a brief confetti burst. Animations respect your device’s reduced-motion preference.
+
 ## Supabase setup
 
 1. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from your Supabase project's API settings.

@@ -49,10 +49,7 @@ function AnimatedValue({ value }: { value: number }) {
   const [displayValue, setDisplayValue] = useState(reduceMotion ? value : 0)
 
   useEffect(() => {
-    if (reduceMotion) {
-      setDisplayValue(value)
-      return
-    }
+    if (reduceMotion) return
     let frame = 0
     const start = performance.now()
     const duration = 850
@@ -66,5 +63,5 @@ function AnimatedValue({ value }: { value: number }) {
     return () => cancelAnimationFrame(frame)
   }, [reduceMotion, value])
 
-  return <p className="stat-value">{displayValue.toLocaleString()}</p>
+  return <p className="stat-value">{(reduceMotion ? value : displayValue).toLocaleString()}</p>
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CalendarDays, CirclePlus } from 'lucide-react'
 import type { Entry } from '../types'
@@ -57,19 +57,18 @@ function DateRow({
         <span className="day-count">{entries.length} {entries.length === 1 ? 'win' : 'wins'}</span>
       </div>
       <div className="date-row-scroll">
-        {entries.length ? (
-          <AnimatePresence initial={false}>
-            {entries.map((entry) => (
-              <TimelineItem
-                key={entry.id}
-                entry={entry}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                onPhotoClick={onPhotoClick}
-              />
-            ))}
-          </AnimatePresence>
-        ) : (
+        <AnimatePresence initial={false}>
+          {entries.map((entry) => (
+            <TimelineItem
+              key={entry.id}
+              entry={entry}
+              onEdit={onEdit}
+              onDelete={onDelete}
+              onPhotoClick={onPhotoClick}
+            />
+          ))}
+        </AnimatePresence>
+        {!entries.length && (
           <div className={`today-empty-card${today ? '' : ' other-date-empty'}`}>
             <CalendarDays size={18} />
             <span>{today ? 'Nothing marked today. Mark your first win.' : 'No wins marked this day yet.'}</span>
@@ -86,7 +85,7 @@ function DateRow({
 }
 
 export default function Timeline({ entries, selectedDate, onEdit, onDelete, onPhotoClick, onAdd }: Props) {
-  const today = toLocalDateString(new Date())
+  const [today] = useState(() => toLocalDateString(new Date()))
   const grouped = new Map<string, Entry[]>()
   for (const entry of entries) {
     const sameDayEntries = grouped.get(entry.date)

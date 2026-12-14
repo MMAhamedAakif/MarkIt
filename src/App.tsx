@@ -423,12 +423,20 @@ function App() {
                 <motion.span
                   key={trackingWords[trackingWordIndex]}
                   className="tracking-word"
-                  initial={reduceMotion ? false : { width: 0 }}
-                  animate={{ width: `${trackingWords[trackingWordIndex].length}ch` }}
-                  exit={reduceMotion ? undefined : { opacity: 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.55, ease: 'steps(12, end)' }}
+                  initial={reduceMotion ? false : 'hidden'}
+                  animate="visible"
+                  exit={reduceMotion ? undefined : 'hidden'}
+                  variants={{ visible: { transition: { staggerChildren: reduceMotion ? 0 : 0.055 } } }}
                 >
-                  {trackingWords[trackingWordIndex]}
+                  {trackingWords[trackingWordIndex].split('').map((letter, index) => (
+                    <motion.span
+                      key={`${letter}-${index}`}
+                      className="tracking-letter"
+                      variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}
+                    >
+                      {letter}
+                    </motion.span>
+                  ))}
                 </motion.span>
               </AnimatePresence>
             </p>
@@ -490,7 +498,7 @@ function App() {
       </footer>
 
       <CommitForm
-        key={formOpen ? editingEntry?.id ?? 'new' : 'closed'}
+        key={editingEntry?.id ?? 'new'}
         open={formOpen}
         initialEntry={editingEntry}
         onClose={() => setFormOpen(false)}
