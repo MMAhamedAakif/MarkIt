@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ImagePlus, LoaderCircle, X } from 'lucide-react'
 import type { Entry } from '../types'
 import { toLocalDateString } from '../lib/dates'
@@ -12,6 +13,7 @@ type Props = {
 }
 
 export default function CommitForm({ open, initialEntry, onClose, onSave }: Props) {
+  const reduceMotion = useReducedMotion()
   const [message, setMessage] = useState(initialEntry?.message ?? '')
   const [note, setNote] = useState(initialEntry?.note ?? '')
   const [date, setDate] = useState(() => initialEntry?.date ?? toLocalDateString(new Date()))
@@ -36,8 +38,6 @@ export default function CommitForm({ open, initialEntry, onClose, onSave }: Prop
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, onClose, saving])
-
-  if (!open) return null
 
   const handlePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -89,10 +89,29 @@ export default function CommitForm({ open, initialEntry, onClose, onSave }: Prop
   }
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !saving) onClose()
-    }}>
-      <section className="form-modal" role="dialog" aria-modal="true" aria-labelledby="form-title">
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !saving) onClose()
+          }}
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reduceMotion ? undefined : { opacity: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.18 }}
+        >
+      <motion.section
+        className="form-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="form-title"
+        initial={reduceMotion ? false : { opacity: 0, scale: 0.94, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+        transition={{ duration: reduceMotion ? 0 : 0.22 }}
+      >
         <div className="form-modal-heading">
           <div>
             <p className="eyebrow">{initialEntry ? 'KEEP YOUR STORY UP TO DATE' : 'A MOMENT WORTH KEEPING'}</p>
@@ -158,7 +177,9 @@ export default function CommitForm({ open, initialEntry, onClose, onSave }: Prop
             </button>
           </div>
         </form>
-      </section>
-    </div>
+      </motion.section>
+        </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

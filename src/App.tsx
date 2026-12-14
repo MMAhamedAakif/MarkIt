@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import confetti from 'canvas-confetti'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowDownToLine, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Upload, X } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import AuthPage from './components/AuthPage'
@@ -38,6 +40,8 @@ function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [trackingWordIndex, setTrackingWordIndex] = useState(0)
+  const [heatmapPulseDate, setHeatmapPulseDate] = useState<string | null>(null)
+  const reduceMotion = useReducedMotion()
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string>()
   const [profilePhotoOwnerId, setProfilePhotoOwnerId] = useState<string>()
   const [profilePhotoLoading, setProfilePhotoLoading] = useState(false)
@@ -179,6 +183,19 @@ function App() {
       throw reason
     }
     await refreshEntries()
+    if (!editingEntry) {
+      setHeatmapPulseDate(entry.date)
+      window.setTimeout(() => setHeatmapPulseDate(null), 900)
+      if (!reduceMotion) {
+        confetti({
+          particleCount: 48,
+          spread: 58,
+          origin: { y: 0.72 },
+          colors: ['#16a34a', '#22c55e', '#06b6d4', '#4ade80'],
+          disableForReducedMotion: true,
+        })
+      }
+    }
     setNotice(editingEntry ? 'Your win has been updated.' : 'Your win has been marked.')
     setError('')
   }
@@ -299,7 +316,6 @@ function App() {
   }
 
   const userEntries = loadedUserId === userId ? entries : []
-  const visibleEntries = selectedDate ? userEntries.filter((entry) => entry.date === selectedDate) : userEntries
   const stats = calculateStats(userEntries)
   const userEmail = session?.user.email ?? 'YOUR MARK JOURNAL'
   const initials = userEmail.split('@')[0].slice(0, 2).toUpperCase()
@@ -313,7 +329,7 @@ function App() {
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="#home" aria-label="MARK home" onClick={() => { setSelectedDate(null); setActiveSection('home'); setMobileNavOpen(false) }}>
-          <span>MA<span>RK</span></span>
+          <span className="brand-wordmark">MARK</span>
         </a>
         <nav className={`main-nav${mobileNavOpen ? ' mobile-open' : ''}`} aria-label="Main navigation">
           {[
@@ -345,9 +361,10 @@ function App() {
             <summary className={`nav-link${activeSection === 'help' ? ' active' : ''}`}>Help</summary>
             <div className="help-guide-content">
               <strong>How to use MARK</strong>
-              <p>Add wins with an optional note and photo. Use the heatmap to explore days, and edit or delete items from your timeline.</p>
+              <p>Wins are grouped into horizontal date rows, with all of a day’s cards side by side. Start in Today’s wins, then scroll through your timeline or swipe a row to see more.</p>
+              <p>Use the heatmap to jump to and highlight a date. Cards reveal their photo, note, and time, and can be edited or deleted. Sections and cards animate as you explore.</p>
               <p>Entries and private photos sync to your Supabase account when you’re online. Sign in on another device to see the same journal.</p>
-              <p>Use the round sun/moon button to switch themes; your choice is saved on this device.</p>
+              <p>Use the round sun/moon theme toggle to switch between light and dark. Your choice is saved on this device.</p>
               <p>Use “Import my old local data” once on the device that has your IndexedDB journal. JSON backups can be exported without photos.</p>
               <div className="help-menu-actions">
                 {!legacyImported && (
@@ -382,15 +399,39 @@ function App() {
       </header>
 
       <main className="main-content">
-        <section className="intro hero-section" id="home">
+        <motion.section
+          className="intro hero-section"
+          id="home"
+          initial={reduceMotion ? false : { opacity: 0, y: 22 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.55 }}
+        >
           <div className="intro-copy hero-copy">
             <div className="hero-identity">
               <span className="eyebrow user-label">{userEmail}</span>
               <span className="online-chip"><span /> ACHIEVEMENT LOG ONLINE</span>
             </div>
             <p className="eyebrow intro-date">PERSONAL JOURNAL · DAILY WINS · STREAK TRACKER</p>
-            <h1>Every win counts.<br /><span>Mark it.</span></h1>
-            <p className="typewriter-line">And I&apos;m tracking: <span>{trackingWords[trackingWordIndex]}</span></p>
+            <h1>
+              <motion.span className="hero-headline-word" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.45 }}>Every</motion.span>{' '}
+              <motion.span className="hero-headline-word" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : 0.12 }}>win</motion.span>{' '}
+              <motion.span className="hero-headline-word" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : 0.24 }}>counts.</motion.span>
+              <br /><span><motion.span className="hero-headline-word" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : 0.36 }}>Mark</motion.span>{' '}<motion.span className="hero-headline-word" initial={reduceMotion ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : 0.48 }}>it.</motion.span></span>
+            </h1>
+            <p className="typewriter-line">And I&apos;m tracking:{' '}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={trackingWords[trackingWordIndex]}
+                  className="tracking-word"
+                  initial={reduceMotion ? false : { width: 0 }}
+                  animate={{ width: `${trackingWords[trackingWordIndex].length}ch` }}
+                  exit={reduceMotion ? undefined : { opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.55, ease: 'steps(12, end)' }}
+                >
+                  {trackingWords[trackingWordIndex]}
+                </motion.span>
+              </AnimatePresence>
+            </p>
             <p className="intro-subtitle">A calmer way to notice your progress, celebrate small wins, and keep showing up for what matters.</p>
             <div className="hero-stats">
               <div><span>CURRENT STREAK</span><strong>{stats.currentStreak} <small>days</small></strong></div>
@@ -417,16 +458,17 @@ function App() {
             </div>
             <p className="profile-caption">{profilePhotoLoading ? 'UPDATING PHOTO…' : 'YOUR STORY, YOUR WAY'}</p>
           </aside>
-        </section>
+        </motion.section>
 
         <StatsCards stats={stats} />
         <Heatmap
           entries={userEntries}
           selectedDate={selectedDate}
+          pulseDate={heatmapPulseDate}
           onSelectDate={(date) => setSelectedDate(selectedDate === date ? null : date)}
         />
         <Timeline
-          entries={visibleEntries}
+          entries={userEntries}
           selectedDate={selectedDate}
           onEdit={openEditEntry}
           onDelete={handleDelete}
@@ -454,7 +496,9 @@ function App() {
         onClose={() => setFormOpen(false)}
         onSave={handleSave}
       />
-      {photoToView && <PhotoModal photoUrl={photoToView} onClose={() => setPhotoToView(null)} />}
+      <AnimatePresence>
+        {photoToView && <PhotoModal photoUrl={photoToView} onClose={() => setPhotoToView(null)} />}
+      </AnimatePresence>
     </div>
   )
 }

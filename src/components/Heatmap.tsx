@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { Entry } from '../types'
 import { dateFromString, formatDate, toLocalDateString } from '../lib/dates'
 
 type Props = {
   entries: Entry[]
   selectedDate: string | null
+  pulseDate: string | null
   onSelectDate: (date: string) => void
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export default function Heatmap({ entries, selectedDate, onSelectDate }: Props) {
+export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate }: Props) {
+  const reduceMotion = useReducedMotion()
   const [calendar] = useState(() => {
     const now = new Date()
     const today = toLocalDateString(now)
@@ -48,7 +51,15 @@ export default function Heatmap({ entries, selectedDate, onSelectDate }: Props) 
   })
 
   return (
-    <section id="heatmap" className="panel heatmap-panel" aria-labelledby="activity-title">
+    <motion.section
+      id="heatmap"
+      className="panel heatmap-panel"
+      aria-labelledby="activity-title"
+      initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : 0.08 }}
+    >
       <div className="panel-heading">
         <div>
           <p className="eyebrow">YOUR YEAR AT A GLANCE</p>
@@ -79,16 +90,23 @@ export default function Heatmap({ entries, selectedDate, onSelectDate }: Props) 
                   {week.map((date, dayIndex) => {
                     if (!date) return <span className="heatmap-empty" key={dayIndex} />
                     const count = counts.get(date) ?? 0
+                    const tooltip = `${formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' })}: ${count} ${count === 1 ? 'win' : 'wins'}`
                     return (
-                      <button
+                      <motion.button
                         key={date}
                         type="button"
-                        className={`heatmap-day${selectedDate === date ? ' selected' : ''}`}
+                        className={`heatmap-day${selectedDate === date ? ' selected' : ''}${pulseDate === date ? ' pulse' : ''}`}
                         data-level={levelFor(count)}
-                        title={`${formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' })}: ${count} ${count === 1 ? 'win' : 'wins'}`}
-                        aria-label={`${formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' })}: ${count} ${count === 1 ? 'win' : 'wins'}`}
+                        data-tooltip={tooltip}
+                        title={tooltip}
+                        aria-label={tooltip}
                         aria-pressed={selectedDate === date}
                         onClick={() => onSelectDate(date)}
+                        initial={reduceMotion ? false : { opacity: 0, scale: 0.45 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.18, delay: reduceMotion ? 0 : weekIndex * 0.006 + dayIndex * 0.004 }}
+                        whileHover={reduceMotion ? undefined : { scale: 1.35 }}
+                        whileTap={reduceMotion ? undefined : { scale: 0.9 }}
                       />
                     )
                   })}
@@ -101,12 +119,11 @@ export default function Heatmap({ entries, selectedDate, onSelectDate }: Props) 
       <div className="heatmap-footer">
         <span className="filter-hint">{selectedDate ? `Showing ${formatDate(selectedDate, { month: 'short', day: 'numeric' })} · click again to clear` : 'Click any day to explore'}</span>
         <div className="legend" aria-label="Less to more wins">
-          <span>Less</span>
+          <span>Less to More</span>
           {[0, 1, 2, 3, 4].map((level) => <span className="legend-square" data-level={level} key={level} />)}
-          <span>More</span>
         </div>
       </div>
       <span className="sr-only">Today is {formatDate(today, { month: 'long', day: 'numeric', year: 'numeric' })}.</span>
-    </section>
+    </motion.section>
   )
 }

@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CalendarDays, CirclePlus } from 'lucide-react'
 import type { Entry } from '../types'
-import { formatDate } from '../lib/dates'
+import { dateFromString, formatDate, toLocalDateString } from '../lib/dates'
 import TimelineItem from './TimelineItem'
 
 type Props = {
@@ -12,57 +14,154 @@ type Props = {
   onAdd: () => void
 }
 
+function dateLabel(date: string): string {
+  return dateFromString(date)
+    .toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
+    .replace(',', ' ·')
+    .toUpperCase()
+}
+
+function DateRow({
+  date,
+  entries,
+  selected,
+  today = false,
+  onEdit,
+  onDelete,
+  onPhotoClick,
+  onAdd,
+}: {
+  date: string
+  entries: Entry[]
+  selected: boolean
+  today?: boolean
+  onEdit: Props['onEdit']
+  onDelete: Props['onDelete']
+  onPhotoClick: Props['onPhotoClick']
+  onAdd: Props['onAdd']
+}) {
+  const reduceMotion = useReducedMotion()
+  return (
+    <motion.div
+      id={`date-row-${date}`}
+      className={`timeline-group${today ? ' today-row' : ''}${selected ? ' selected-row' : ''}`}
+      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: reduceMotion ? 0 : 0.35 }}
+      aria-current={selected ? 'date' : undefined}
+    >
+      <div className="timeline-day-label">
+        <CalendarDays size={15} aria-hidden="true" />
+        <span className="timeline-date-text">{dateLabel(date)}</span>
+        <span className="day-count">{entries.length} {entries.length === 1 ? 'win' : 'wins'}</span>
+      </div>
+      <div className="date-row-scroll">
+        {entries.length ? (
+          <AnimatePresence initial={false}>
+            {entries.map((entry) => (
+              <TimelineItem
+                key={entry.id}
+                entry={entry}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                onPhotoClick={onPhotoClick}
+              />
+            ))}
+          </AnimatePresence>
+        ) : (
+          <div className={`today-empty-card${today ? '' : ' other-date-empty'}`}>
+            <CalendarDays size={18} />
+            <span>{today ? 'Nothing marked today. Mark your first win.' : 'No wins marked this day yet.'}</span>
+          </div>
+        )}
+        {today && (
+          <button type="button" className="today-add-card" onClick={onAdd}>
+            <CirclePlus size={19} /><span>+ Add</span>
+          </button>
+        )}
+      </div>
+    </motion.div>
+  )
+}
+
 export default function Timeline({ entries, selectedDate, onEdit, onDelete, onPhotoClick, onAdd }: Props) {
-  const groups = entries.reduce<Array<{ date: string; entries: Entry[] }>>((result, entry) => {
-    const lastGroup = result[result.length - 1]
-    if (lastGroup?.date === entry.date) lastGroup.entries.push(entry)
-    else result.push({ date: entry.date, entries: [entry] })
-    return result
-  }, [])
+  const today = toLocalDateString(new Date())
+  const grouped = new Map<string, Entry[]>()
+  for (const entry of entries) {
+    const sameDayEntries = grouped.get(entry.date)
+    if (sameDayEntries) sameDayEntries.push(entry)
+    else grouped.set(entry.date, [entry])
+  }
+  if (selectedDate && !grouped.has(selectedDate) && selectedDate !== today) grouped.set(selectedDate, [])
+  const historicalGroups = [...grouped.entries()]
+    .filter(([date]) => date !== today)
+    .sort(([left], [right]) => right.localeCompare(left))
+  const reduceMotion = useReducedMotion()
+
+  useEffect(() => {
+    if (!selectedDate) return
+    document.getElementById(`date-row-${selectedDate}`)?.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'center',
+    })
+  }, [selectedDate, reduceMotion])
 
   return (
-    <section id="timeline" className="panel timeline-panel" aria-labelledby="timeline-title">
+    <motion.section
+      id="timeline"
+      className="panel timeline-panel"
+      aria-labelledby="timeline-title"
+      initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : 0.12 }}
+    >
       <div className="panel-heading timeline-heading">
         <div>
           <p className="eyebrow">{selectedDate ? 'A DAY WORTH REMEMBERING' : 'YOUR STORY SO FAR'}</p>
-          <h2 id="timeline-title">{selectedDate ? formatDate(selectedDate) : 'Recent wins'}</h2>
+          <h2 id="timeline-title">Your wins</h2>
         </div>
         <button type="button" className="button button-secondary add-small" onClick={onAdd}>
           <CirclePlus size={16} /> Add a win
         </button>
       </div>
 
-      {groups.length > 0 ? (
-        <div className="timeline">
-          {groups.map((group) => (
-            <div className="timeline-group" key={group.date}>
-              <div className="timeline-day-label">
-                <CalendarDays size={15} />
-                <span>{formatDate(group.date)}</span>
-                <span className="day-count">{group.entries.length}</span>
-              </div>
-              {group.entries.map((entry) => (
-                <TimelineItem
-                  key={entry.id}
-                  entry={entry}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                  onPhotoClick={onPhotoClick}
-                />
-              ))}
-            </div>
-          ))}
+      <div className="today-section">
+        <div className="today-section-heading">
+          <div><p className="eyebrow">START HERE</p><h3>Today&apos;s wins</h3></div>
+          <span>{formatDate(today, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
         </div>
-      ) : (
-        <div className="empty-state">
-          <div className="empty-icon"><CalendarDays size={23} /></div>
-          <h3>{selectedDate ? 'No wins on this day yet' : 'Your story starts here'}</h3>
-          <p>{selectedDate ? 'Choose another day or add a win for this date.' : 'Big or small, every win deserves a mark.'}</p>
-          <button type="button" className="button button-primary" onClick={onAdd}>
-            <CirclePlus size={17} /> Add your first win
-          </button>
+        <DateRow
+          date={today}
+          entries={grouped.get(today) ?? []}
+          selected={selectedDate === today}
+          today
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onPhotoClick={onPhotoClick}
+          onAdd={onAdd}
+        />
+      </div>
+
+      <div className="timeline-history">
+        <div className="timeline-history-heading">
+          <h3>Timeline</h3>
+          <span>{historicalGroups.length ? 'One row per day' : 'Your earlier wins will appear here'}</span>
         </div>
-      )}
-    </section>
+        {historicalGroups.map(([date, groupEntries]) => (
+          <DateRow
+            key={date}
+            date={date}
+            entries={groupEntries}
+            selected={selectedDate === date}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onPhotoClick={onPhotoClick}
+            onAdd={onAdd}
+          />
+        ))}
+      </div>
+    </motion.section>
   )
 }
