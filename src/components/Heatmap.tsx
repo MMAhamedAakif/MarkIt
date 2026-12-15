@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import type { Entry } from '../types'
 import { formatDate, toLocalDateString } from '../lib/dates'
+import { getSupabaseClient } from '../lib/supabase'
 
 type Props = {
   entries: Entry[]
@@ -42,9 +43,11 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
   const reduceMotion = useReducedMotion()
   const scrollRef = useRef<HTMLDivElement>(null)
   const tooltipTimer = useRef<number | undefined>(undefined)
+  const taskSaveTimer = useRef<number | undefined>(undefined)
   const [now, setNow] = useState(() => new Date())
   const [tappedDate, setTappedDate] = useState<string | null>(null)
   const [tasks, setTasks] = useState<Task[]>(getInitialTasks)
+  const [syncingTasks, setSyncingTasks] = useState(false)
   const monthKey = `${now.getFullYear()}-${now.getMonth()}`
   const today = toLocalDateString(now)
   const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -131,6 +134,37 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
 
   useEffect(() => () => {
     if (tooltipTimer.current !== undefined) window.clearTimeout(tooltipTimer.current)
+    if (taskSaveTimer.current !== undefined) window.clearTimeout(taskSaveTimer.current)
+  }, [])
+
+  useEffect(() => {
+    const supabase = getSupabaseClient()
+    let active = true
+
+    const loadTasks = async () => {
+      const { data, error } = await supabase.auth.getUser()
+      if (!active || error || !data.user) return
+      const saved = data.user.user_metadata.mark_tasks
+      if (!Array.isArray(saved)) return
+      const synced = Array.from({ length: 4 }, (_, index) => ({
+        text: typeof saved[index]?.text === 'string' ? saved[index].text : '',
+        done: Boolean(saved[index]?.done),
+      }))
+      setTasks(synced)
+      localStorage.setItem(TASK_STORAGE_KEY, JSON.stringify(synced))
+    }
+
+    void loadTasks()
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'USER_UPDATED' || event === 'SIGNED_IN') void loadTasks()
+    })
+    const syncTimer = window.setInterval(() => void loadTasks(), 5000)
+
+    return () => {
+      active = false
+      window.clearInterval(syncTimer)
+      subscription.unsubscribe()
+    }
   }, [])
 
   useEffect(() => {
@@ -164,6 +198,20 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
         taskIndex === index ? { ...task, ...update } : task,
       )
       localStorage.setItem(TASK_STORAGE_KEY, JSON.stringify(next))
+      if (taskSaveTimer.current !== undefined) window.clearTimeout(taskSaveTimer.current)
+      setSyncingTasks(true)
+      taskSaveTimer.current = window.setTimeout(async () => {
+        try {
+          const { error } = await getSupabaseClient().auth.updateUser({
+            data: { mark_tasks: next },
+          })
+          if (error) throw error
+        } catch {
+          // The browser cache remains available if cloud sync fails.
+        } finally {
+          setSyncingTasks(false)
+        }
+      }, 450)
       return next
     })
   }
@@ -345,7 +393,7 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
         <aside className="task-reminder" aria-label="Four tasks to remember">
           <div className="task-reminder-heading">
             <p className="eyebrow">QUICK LIST</p>
-            <h3>Tasks</h3>
+            <h3>Tasks <span className="task-sync-status" aria-live="polite">{syncingTasks ? 'Syncing...' : 'Synced'}</span></h3>
           </div>
           <div className="task-list">
             {tasks.map((task, index) => (
