@@ -12,6 +12,27 @@ type Props = {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const TASK_STORAGE_KEY = 'mark-heatmap-tasks'
+
+type Task = {
+  text: string
+  done: boolean
+}
+
+function getInitialTasks(): Task[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TASK_STORAGE_KEY) ?? 'null')
+    if (Array.isArray(saved)) {
+      return Array.from({ length: 4 }, (_, index) => ({
+        text: typeof saved[index]?.text === 'string' ? saved[index].text : '',
+        done: Boolean(saved[index]?.done),
+      }))
+    }
+  } catch {
+    // Keep four empty tasks if saved data is invalid.
+  }
+  return Array.from({ length: 4 }, () => ({ text: '', done: false }))
+}
 
 function levelFor(count: number): number {
   return count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count <= 4 ? 3 : 4
@@ -23,6 +44,7 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
   const tooltipTimer = useRef<number | undefined>(undefined)
   const [now, setNow] = useState(() => new Date())
   const [tappedDate, setTappedDate] = useState<string | null>(null)
+  const [tasks, setTasks] = useState<Task[]>(getInitialTasks)
   const monthKey = `${now.getFullYear()}-${now.getMonth()}`
   const today = toLocalDateString(now)
   const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -136,6 +158,16 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
     }
   }, [])
 
+  const updateTask = (index: number, update: Partial<Task>) => {
+    setTasks((current) => {
+      const next = current.map((task, taskIndex) =>
+        taskIndex === index ? { ...task, ...update } : task,
+      )
+      localStorage.setItem(TASK_STORAGE_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
   const renderDay = (date: string | null, index: number) => {
     if (!date) {
       return <span key={`blank-${index}`} className="heatmap-cell heatmap-blank" aria-hidden="true" />
@@ -224,87 +256,119 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
         </div>
       </div>
 
-      <div className="heatmap-scroll" ref={scrollRef}>
-        <AnimatePresence initial={false} mode="wait">
-          <motion.div
-            className="heatmap-content"
-            key={monthKey}
-            initial={reduceMotion ? false : { opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, x: -16 }}
-            transition={{ duration: reduceMotion ? 0 : 0.22 }}
-          >
-            <div className="weekday-labels" aria-hidden="true">
-              <span />
-              {WEEKDAYS.map((day, index) => <span key={day}>{index % 2 === 1 ? day : ''}</span>)}
-            </div>
-            <div className="weeks-wrap">
-              <div
-                className="month-labels year-month-labels"
-                aria-hidden="true"
-                style={{ gridTemplateColumns: `repeat(${weekCount}, var(--heatmap-cell-size))` }}
+      <div className="heatmap-body">
+        <div className="heatmap-main">
+          <div className="heatmap-scroll" ref={scrollRef}>
+            <AnimatePresence initial={false} mode="wait">
+              <motion.div
+                className="heatmap-content"
+                key={monthKey}
+                initial={reduceMotion ? false : { opacity: 0, x: 16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, x: -16 }}
+                transition={{ duration: reduceMotion ? 0 : 0.22 }}
               >
-                {monthLabels.map(({ weekIndex, label }) => (
-                  <span
-                    className="month-year-label"
-                    key={`${weekIndex}-${label}`}
-                    style={{ gridColumn: weekIndex + 1 }}
-                  >
-                    {label}
-                  </span>
-                ))}
-                <span
-                  className="today-column-tick"
-                  style={{ gridColumn: todayWeekIndex + 1 }}
-                  aria-hidden="true"
-                />
-              </div>
-              <div
-                className="weeks-grid year-weeks-grid"
-                style={{ gridTemplateColumns: `repeat(${weekCount}, var(--heatmap-cell-size))` }}
-              >
-                {weeks.map((week, weekIndex) => (
+                <div className="weekday-labels" aria-hidden="true">
+                  <span />
+                  {WEEKDAYS.map((day, index) => <span key={day}>{index % 2 === 1 ? day : ''}</span>)}
+                </div>
+                <div className="weeks-wrap">
                   <div
-                    className={`heatmap-week${weekIndex === todayWeekIndex ? ' today-week' : ''}`}
-                    data-week-index={weekIndex}
-                    key={weekIndex}
+                    className="month-labels year-month-labels"
+                    aria-hidden="true"
+                    style={{ gridTemplateColumns: `repeat(${weekCount}, var(--heatmap-cell-size))` }}
                   >
-                    {week.map((date, dayIndex) => renderDay(date, weekIndex * 7 + dayIndex))}
+                    {monthLabels.map(({ weekIndex, label }) => (
+                      <span
+                        className="month-year-label"
+                        key={`${weekIndex}-${label}`}
+                        style={{ gridColumn: weekIndex + 1 }}
+                      >
+                        {label}
+                      </span>
+                    ))}
+                    <span
+                      className="today-column-tick"
+                      style={{ gridColumn: todayWeekIndex + 1 }}
+                      aria-hidden="true"
+                    />
                   </div>
-                ))}
-              </div>
+                  <div
+                    className="weeks-grid year-weeks-grid"
+                    style={{ gridTemplateColumns: `repeat(${weekCount}, var(--heatmap-cell-size))` }}
+                  >
+                    {weeks.map((week, weekIndex) => (
+                      <div
+                        className={`heatmap-week${weekIndex === todayWeekIndex ? ' today-week' : ''}`}
+                        data-week-index={weekIndex}
+                        key={weekIndex}
+                      >
+                        {week.map((date, dayIndex) => renderDay(date, weekIndex * 7 + dayIndex))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <AnimatePresence>
+            {tappedDate && (
+              <motion.div
+                className="heatmap-tap-tooltip"
+                role="status"
+                initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, y: 5 }}
+                transition={{ duration: reduceMotion ? 0 : 0.16 }}
+              >
+                {tappedDate > today
+                  ? `Upcoming · ${formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}`
+                  : `${counts.get(tappedDate) ?? 0} ${(counts.get(tappedDate) ?? 0) === 1 ? 'win' : 'wins'} on ${formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}`}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <div className="heatmap-footer">
+            <span className="filter-hint">{selectedDate ? `Showing ${formatDate(selectedDate, { month: 'short', day: 'numeric' })} · click again to clear` : 'Click any past day to explore'}</span>
+            <div className="legend" aria-label="Less to more wins and upcoming days">
+              <span>Less to More</span>
+              {[0, 1, 2, 3, 4].map((level) => <span className="legend-square" data-level={level} key={level} />)}
+              <span className="legend-upcoming">
+                <span className="legend-square legend-upcoming-square" aria-hidden="true" />
+                Upcoming
+              </span>
             </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      <AnimatePresence>
-        {tappedDate && (
-          <motion.div
-            className="heatmap-tap-tooltip"
-            role="status"
-            initial={reduceMotion ? false : { opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: 5 }}
-            transition={{ duration: reduceMotion ? 0 : 0.16 }}
-          >
-            {tappedDate > today
-              ? `Upcoming · ${formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}`
-              : `${counts.get(tappedDate) ?? 0} ${(counts.get(tappedDate) ?? 0) === 1 ? 'win' : 'wins'} on ${formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}`}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="heatmap-footer">
-        <span className="filter-hint">{selectedDate ? `Showing ${formatDate(selectedDate, { month: 'short', day: 'numeric' })} · click again to clear` : 'Click any past day to explore'}</span>
-        <div className="legend" aria-label="Less to more wins and upcoming days">
-          <span>Less to More</span>
-          {[0, 1, 2, 3, 4].map((level) => <span className="legend-square" data-level={level} key={level} />)}
-          <span className="legend-upcoming">
-            <span className="legend-square legend-upcoming-square" aria-hidden="true" />
-            Upcoming
-          </span>
+          </div>
         </div>
+
+        <aside className="task-reminder" aria-label="Four tasks to remember">
+          <div className="task-reminder-heading">
+            <p className="eyebrow">QUICK LIST</p>
+            <h3>Tasks</h3>
+          </div>
+          <div className="task-list">
+            {tasks.map((task, index) => (
+              <label className={`task-row${task.done ? ' task-done' : ''}`} key={index}>
+                <input
+                  type="checkbox"
+                  checked={task.done}
+                  onChange={(event) => updateTask(index, { done: event.target.checked })}
+                  aria-label={`Mark task ${index + 1} complete`}
+                />
+                <input
+                  className="task-text"
+                  type="text"
+                  value={task.text}
+                  maxLength={80}
+                  onChange={(event) => updateTask(index, { text: event.target.value })}
+                  placeholder={`Task ${index + 1}`}
+                  aria-label={`Task ${index + 1}`}
+                />
+              </label>
+            ))}
+          </div>
+        </aside>
       </div>
       <span className="sr-only">Today is {formatDate(today, { month: 'long', day: 'numeric', year: 'numeric' })}.</span>
     </motion.section>

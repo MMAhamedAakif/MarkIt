@@ -7,13 +7,13 @@ import AuthPage from './components/AuthPage'
 import CommitForm from './components/CommitForm'
 import EntryModal from './components/EntryModal'
 import Heatmap from './components/Heatmap'
-import MonthlyTasks from './components/MonthlyTasks'
 import PhotoModal from './components/PhotoModal'
 import ThemeToggle from './components/ThemeToggle'
 import Timeline from './components/Timeline'
 import { createBackup, parseBackup } from './lib/backup'
 import { deleteEntry, exportEntries, getEntries, importEntries, importLegacyEntries, saveEntry } from './lib/db'
 import { toLocalDateString } from './lib/dates'
+import { resizePhoto } from './lib/photos'
 import { getSupabaseClient } from './lib/supabase'
 import { calculateStats } from './lib/streaks'
 import type { Entry, Theme } from './types'
@@ -45,13 +45,18 @@ function App() {
   const [heatmapPulseDate, setHeatmapPulseDate] = useState<string | null>(null)
   const reduceMotion = useReducedMotion()
   const heatmapPulseTimer = useRef<number | undefined>(undefined)
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState<string>()
+  const [profilePhotoOwnerId, setProfilePhotoOwnerId] = useState<string>()
+  const [profilePhotoLoading, setProfilePhotoLoading] = useState(false)
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [, setLegacyImportVersion] = useState(0)
   const [importingLegacy, setImportingLegacy] = useState(false)
   const importInput = useRef<HTMLInputElement>(null)
+  const profilePhotoInput = useRef<HTMLInputElement>(null)
   const userId = session?.user.id
+  const profilePhotoPath = session?.user.user_metadata.avatar_path
   const loading = Boolean(userId && loadedUserId !== userId)
   const legacyImported = Boolean(userId && localStorage.getItem(`mark-legacy-imported:${userId}`) === 'true')
 
@@ -141,6 +146,26 @@ function App() {
     sections.forEach((section) => observer.observe(section))
     return () => observer.disconnect()
   }, [userId])
+
+  useEffect(() => {
+    if (!userId || typeof profilePhotoPath !== 'string') return
+    let active = true
+    void (async () => {
+      try {
+        const { data, error: signedUrlError } = await getSupabaseClient()
+          .storage.from('photos')
+          .createSignedUrl(profilePhotoPath, 60 * 60)
+        if (signedUrlError) throw signedUrlError
+        if (active && data.signedUrl) {
+          setProfilePhotoUrl(data.signedUrl)
+          setProfilePhotoOwnerId(userId)
+        }
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : 'Could not load your profile photo.')
+      }
+    })()
+    return () => { active = false }
+  }, [userId, profilePhotoPath])
 
   const openNewEntry = (date = toLocalDateString(new Date())) => {
     setEditingEntry(null)
@@ -272,9 +297,47 @@ function App() {
     }
   }
 
+  const handleProfilePhotoChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Choose an image file for your profile photo.')
+      return
+    }
+
+    setProfilePhotoLoading(true)
+    try {
+      const { data: { user }, error: userError } = await getSupabaseClient().auth.getUser()
+      if (userError) throw userError
+      if (!user) throw new Error('Please log in to update your profile photo.')
+      const photo = await resizePhoto(file)
+      const path = `${user.id}/profile.jpg`
+      const supabase = getSupabaseClient()
+      const { error: uploadError } = await supabase.storage.from('photos').upload(path, photo, {
+        contentType: 'image/jpeg',
+        upsert: true,
+      })
+      if (uploadError) throw uploadError
+      const { error: updateError } = await supabase.auth.updateUser({ data: { avatar_path: path } })
+      if (updateError) throw updateError
+      const { data, error: signedUrlError } = await supabase.storage.from('photos').createSignedUrl(path, 60 * 60)
+      if (signedUrlError) throw signedUrlError
+      setProfilePhotoUrl(data.signedUrl)
+      setProfilePhotoOwnerId(user.id)
+      setError('')
+      setNotice('Profile photo updated.')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not update your profile photo.')
+    } finally {
+      setProfilePhotoLoading(false)
+    }
+  }
+
   const userEntries = loadedUserId === userId ? entries : []
   const stats = calculateStats(userEntries)
   const userEmail = session?.user.email ?? 'YOUR MARK JOURNAL'
+  const initials = userEmail.split('@')[0].slice(0, 2).toUpperCase()
 
   if (authLoading) {
     return <main className="auth-loading"><LoaderCircle className="spin" size={20} /> Restoring your session…</main>
@@ -292,6 +355,7 @@ function App() {
             ['home', 'Home'],
             ['heatmap', 'Heatmap'],
             ['timeline', 'Timeline'],
+            ['stats', 'Stats'],
           ].map(([id, label]) => (
             <a
               key={id}
@@ -419,7 +483,19 @@ function App() {
               <a className="button button-secondary" href="#timeline" onClick={() => setActiveSection('timeline')}>View timeline</a>
             </div>
           </div>
-          <MonthlyTasks key={userId} userId={userId ?? ''} />
+          <aside className="profile-visual" aria-label="Your profile">
+            <div className="profile-glow" />
+            <div className="profile-avatar">
+              {profilePhotoOwnerId === userId && profilePhotoUrl
+                ? <img src={profilePhotoUrl} alt="Your profile" />
+                : <div className="profile-initials">{initials}</div>}
+              <button className="profile-upload-button" type="button" onClick={() => profilePhotoInput.current?.click()} disabled={profilePhotoLoading} aria-label="Upload or change profile photo">
+                {profilePhotoLoading ? <LoaderCircle size={17} className="spin" /> : <Upload size={16} />}
+              </button>
+              <input ref={profilePhotoInput} className="sr-only" type="file" accept="image/*" onChange={handleProfilePhotoChange} aria-label="Upload profile photo" />
+            </div>
+            <p className="profile-caption">{profilePhotoLoading ? 'UPDATING PHOTO…' : 'YOUR STORY, YOUR WAY'}</p>
+          </aside>
         </motion.section>
 
         <Heatmap
