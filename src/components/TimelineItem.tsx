@@ -9,9 +9,10 @@ type Props = {
   onView: (entry: Entry) => void
   onEdit: (entry: Entry) => void
   onDelete: (id: string) => void
+  onPhotoClick: (photoUrl: string) => void
 }
 
-export default function TimelineItem({ entry, onView, onEdit, onDelete }: Props) {
+export default function TimelineItem({ entry, onView, onEdit, onDelete, onPhotoClick }: Props) {
   const [confirming, setConfirming] = useState(false)
   const reduceMotion = useReducedMotion()
   const time = formatTime(entry.createdAt)
@@ -28,10 +29,6 @@ export default function TimelineItem({ entry, onView, onEdit, onDelete }: Props)
         if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
         event.preventDefault()
         onView(entry)
-      }}
-      variants={{
-        hidden: { opacity: 0, x: 20, scale: 0.98 },
-        visible: { opacity: 1, x: 0, scale: 1, transition: { duration: reduceMotion ? 0 : 0.28 } },
       }}
       exit={reduceMotion ? undefined : { opacity: 0, scale: 0.82, y: -8 }}
       transition={{ duration: reduceMotion ? 0 : 0.24 }}
@@ -51,7 +48,7 @@ export default function TimelineItem({ entry, onView, onEdit, onDelete }: Props)
               aria-label={`Edit ${entry.message}`}
               title="Edit"
             >
-              <Pencil size={15} />
+              <Pencil size={15} /><span>Edit</span>
             </button>
             {confirming ? (
               <button
@@ -61,7 +58,7 @@ export default function TimelineItem({ entry, onView, onEdit, onDelete }: Props)
                 aria-label={`Confirm delete ${entry.message}`}
                 title="Tap again to confirm delete"
               >
-                <Trash2 size={15} />
+                <Trash2 size={15} /><span>Confirm?</span>
               </button>
             ) : (
               <button
@@ -71,15 +68,21 @@ export default function TimelineItem({ entry, onView, onEdit, onDelete }: Props)
                 aria-label={`Delete ${entry.message}`}
                 title="Delete"
               >
-                <Trash2 size={15} />
+                <Trash2 size={15} /><span>Delete</span>
               </button>
             )}
           </div>
         </div>
         {entry.photoUrl ? (
-          <div className="entry-photo-wrap">
+          <button
+            type="button"
+            className="entry-photo-button"
+            onClick={(event) => { event.stopPropagation(); onPhotoClick(entry.photoUrl!) }}
+            aria-label={`Enlarge photo for ${entry.message}`}
+            title="View photo"
+          >
             <img className="entry-photo" src={entry.photoUrl} alt="" />
-          </div>
+          </button>
         ) : (
           <div className="entry-photo-placeholder" aria-hidden="true"><Image size={20} /></div>
         )}

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import confetti from 'canvas-confetti'
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion'
-import { ArrowDownToLine, ArrowUp, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Plus, Upload, X } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { ArrowDownToLine, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Plus, Upload, X } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import AuthPage from './components/AuthPage'
 import CommitForm from './components/CommitForm'
 import EntryModal from './components/EntryModal'
 import Heatmap from './components/Heatmap'
+import PhotoModal from './components/PhotoModal'
 import StatsCards from './components/StatsCards'
 import ThemeToggle from './components/ThemeToggle'
 import Timeline from './components/Timeline'
@@ -36,6 +37,7 @@ function App() {
   const [formOpen, setFormOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null)
   const [entryToView, setEntryToView] = useState<Entry | null>(null)
+  const [photoToView, setPhotoToView] = useState<string | null>(null)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [activeSection, setActiveSection] = useState('home')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -43,17 +45,7 @@ function App() {
   const [trackingWordIndex, setTrackingWordIndex] = useState(0)
   const [heatmapPulseDate, setHeatmapPulseDate] = useState<string | null>(null)
   const reduceMotion = useReducedMotion()
-  const [isScrolled, setIsScrolled] = useState(false)
-  const [showBackToTop, setShowBackToTop] = useState(false)
-  const heroRef = useRef<HTMLElement>(null)
-  const profileVisualRef = useRef<HTMLElement>(null)
-  const { scrollYProgress, scrollY } = useScroll()
-  const { scrollYProgress: heroScrollProgress } = useScroll({
-    target: heroRef,
-    offset: ['start start', 'end start'],
-  })
-  const glowY = useTransform(heroScrollProgress, [0, 1], [0, 42])
-  const avatarY = useTransform(heroScrollProgress, [0, 1], [0, 18])
+  const heatmapPulseTimer = useRef<number | undefined>(undefined)
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string>()
   const [profilePhotoOwnerId, setProfilePhotoOwnerId] = useState<string>()
   const [profilePhotoLoading, setProfilePhotoLoading] = useState(false)
@@ -68,11 +60,6 @@ function App() {
   const profilePhotoPath = session?.user.user_metadata.avatar_path
   const loading = Boolean(userId && loadedUserId !== userId)
   const legacyImported = Boolean(userId && localStorage.getItem(`mark-legacy-imported:${userId}`) === 'true')
-
-  useMotionValueEvent(scrollY, 'change', (value) => {
-    setIsScrolled(value > 12)
-    setShowBackToTop(value > 500)
-  })
 
   const refreshEntries = async () => {
     if (userId) setEntries(await getEntries())
@@ -142,6 +129,10 @@ function App() {
     return () => window.clearInterval(timer)
   }, [])
 
+  useEffect(() => () => {
+    if (heatmapPulseTimer.current !== undefined) window.clearTimeout(heatmapPulseTimer.current)
+  }, [])
+
   useEffect(() => {
     const sections = ['home', 'heatmap', 'timeline', 'stats']
       .map((id) => document.getElementById(id))
@@ -188,6 +179,16 @@ function App() {
     setFormOpen(true)
   }
 
+  const handleHeatmapSelect = (date: string) => {
+    setSelectedDate(date)
+    setHeatmapPulseDate(date)
+    if (heatmapPulseTimer.current !== undefined) window.clearTimeout(heatmapPulseTimer.current)
+    heatmapPulseTimer.current = window.setTimeout(() => {
+      setHeatmapPulseDate(null)
+      setSelectedDate((current) => current === date ? null : current)
+    }, 900)
+  }
+
   const handleSave = async (entry: Entry) => {
     if (!userId) throw new Error('Please log in to save your wins.')
     try {
@@ -203,7 +204,8 @@ function App() {
     await refreshEntries()
     if (!editingEntry) {
       setHeatmapPulseDate(entry.date)
-      window.setTimeout(() => setHeatmapPulseDate(null), 900)
+      if (heatmapPulseTimer.current !== undefined) window.clearTimeout(heatmapPulseTimer.current)
+      heatmapPulseTimer.current = window.setTimeout(() => setHeatmapPulseDate(null), 900)
       if (!reduceMotion) {
         confetti({
           particleCount: 48,
@@ -345,8 +347,7 @@ function App() {
 
   return (
     <div className="app-shell">
-      <motion.div className="scroll-progress" aria-hidden="true" style={{ scaleX: scrollYProgress }} />
-      <header className={`topbar${isScrolled ? ' scrolled' : ''}`}>
+      <header className="topbar">
         <a className="brand" href="#home" aria-label="MARK home" onClick={() => { setSelectedDate(null); setActiveSection('home'); setMobileNavOpen(false) }}>
           <span className="brand-wordmark">MARK</span>
         </a>
@@ -384,9 +385,9 @@ function App() {
             </summary>
             <div className="help-guide-content">
               <strong>How to use MARK</strong>
-              <p>The year heatmap shows the last 52 weeks of wins. Hover a square for its date and count, or click it to jump to that day in the glowing timeline.</p>
+              <p>The year heatmap shows the last 12 months of wins. Hover or tap a square for its date and count, or click it to jump to that day in your timeline.</p>
               <p>The countdown shows how many days remain until next month and its progress ring fills as the days pass. It updates on load, when you return to the tab, and at midnight.</p>
-              <p>Timeline cards are compact and sorted by time. Click a card to see its full title, note, date, time, and photo; edit or delete it from the detail view. Swipe a row on mobile to see more cards.</p>
+              <p>Each rounded date row has its wins sorted by time in a horizontal card line. Click a card for its full details, or tap its photo to enlarge it. Swipe a row on mobile to see more cards.</p>
               <p>On mobile, use the floating plus button to mark a win. The navigation menu slides down, and the heatmap scrolls horizontally to the latest weeks.</p>
               <p>Sections and cards animate as you explore. Animations respect your device’s reduced-motion preference.</p>
               <p>Entries and private photos sync to your Supabase account when you’re online. Sign in on another device to see the same journal.</p>
@@ -431,7 +432,6 @@ function App() {
         <motion.section
           className="intro hero-section"
           id="home"
-          ref={heroRef}
           initial={reduceMotion ? false : { opacity: 0, y: 22 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.55 }}
@@ -484,9 +484,9 @@ function App() {
               <a className="button button-secondary" href="#timeline" onClick={() => setActiveSection('timeline')}>View timeline</a>
             </div>
           </div>
-          <aside className="profile-visual" aria-label="Your profile" ref={profileVisualRef}>
-            <motion.div className="profile-glow" style={{ y: reduceMotion ? 0 : glowY }} />
-            <motion.div className="profile-avatar" style={{ y: reduceMotion ? 0 : avatarY }}>
+          <aside className="profile-visual" aria-label="Your profile">
+            <div className="profile-glow" />
+            <div className="profile-avatar">
               {profilePhotoOwnerId === userId && profilePhotoUrl
                 ? <img src={profilePhotoUrl} alt="Your profile" />
                 : <div className="profile-initials">{initials}</div>}
@@ -494,7 +494,7 @@ function App() {
                 {profilePhotoLoading ? <LoaderCircle size={17} className="spin" /> : <Upload size={16} />}
               </button>
               <input ref={profilePhotoInput} className="sr-only" type="file" accept="image/*" onChange={handleProfilePhotoChange} aria-label="Upload profile photo" />
-            </motion.div>
+            </div>
             <p className="profile-caption">{profilePhotoLoading ? 'UPDATING PHOTO…' : 'YOUR STORY, YOUR WAY'}</p>
           </aside>
         </motion.section>
@@ -504,7 +504,7 @@ function App() {
           entries={userEntries}
           selectedDate={selectedDate}
           pulseDate={heatmapPulseDate}
-          onSelectDate={(date) => setSelectedDate(selectedDate === date ? null : date)}
+          onSelectDate={handleHeatmapSelect}
         />
         <Timeline
           entries={userEntries}
@@ -512,6 +512,7 @@ function App() {
           onEdit={openEditEntry}
           onDelete={handleDelete}
           onView={setEntryToView}
+          onPhotoClick={setPhotoToView}
           onAdd={() => openNewEntry()}
         />
 
@@ -527,23 +528,6 @@ function App() {
       <footer className="app-footer">
         <span>MARK</span><span>Every win counts. Mark it.</span><span>Made for your own kind of progress.</span>
       </footer>
-
-      <AnimatePresence>
-        {showBackToTop && (
-          <motion.button
-            type="button"
-            className="back-to-top"
-            aria-label="Back to top"
-            onClick={() => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })}
-            initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: 12, scale: 0.9 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2 }}
-          >
-            <ArrowUp size={18} />
-          </motion.button>
-        )}
-      </AnimatePresence>
 
       <CommitForm
         key={editingEntry?.id ?? `new-${formDate}`}
@@ -568,6 +552,9 @@ function App() {
             }}
           />
         )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {photoToView && <PhotoModal photoUrl={photoToView} onClose={() => setPhotoToView(null)} />}
       </AnimatePresence>
     </div>
   )

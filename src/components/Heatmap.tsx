@@ -20,7 +20,9 @@ function levelFor(count: number): number {
 export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate }: Props) {
   const reduceMotion = useReducedMotion()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const tooltipTimer = useRef<number | undefined>(undefined)
   const [now, setNow] = useState(() => new Date())
+  const [tappedDate, setTappedDate] = useState<string | null>(null)
   const monthKey = `${now.getFullYear()}-${now.getMonth()}`
   const today = toLocalDateString(now)
   const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -40,9 +42,9 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
     return result
   }, [entries])
 
-  const endOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6 - now.getDay())
-  const yearStart = new Date(endOfWeek.getFullYear(), endOfWeek.getMonth(), endOfWeek.getDate() - 51 * 7)
-  const weeks = Array.from({ length: 52 }, (_, weekIndex) =>
+  const startOfCurrentWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay())
+  const yearStart = new Date(startOfCurrentWeek.getFullYear(), startOfCurrentWeek.getMonth(), startOfCurrentWeek.getDate() - 52 * 7)
+  const weeks = Array.from({ length: 53 }, (_, weekIndex) =>
     Array.from({ length: 7 }, (_, dayIndex) =>
       toLocalDateString(new Date(yearStart.getFullYear(), yearStart.getMonth(), yearStart.getDate() + weekIndex * 7 + dayIndex)),
     ),
@@ -64,6 +66,10 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
     scrollToLatest()
     window.addEventListener('resize', scrollToLatest)
     return () => window.removeEventListener('resize', scrollToLatest)
+  }, [])
+
+  useEffect(() => () => {
+    if (tooltipTimer.current !== undefined) window.clearTimeout(tooltipTimer.current)
   }, [])
 
   useEffect(() => {
@@ -94,7 +100,7 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
   const renderDay = (date: string, index: number) => {
     const count = counts.get(date) ?? 0
     const future = date > today
-    const tooltip = `${formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' })}: ${count} ${count === 1 ? 'win' : 'wins'}`
+    const tooltip = `${count} ${count === 1 ? 'win' : 'wins'} on ${formatDate(date, { month: 'short', day: 'numeric', year: 'numeric' })}`
     if (future) {
       return (
         <span key={date} className="heatmap-cell" aria-hidden="true">
@@ -106,13 +112,18 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
       <span className="heatmap-cell" key={date}>
         <motion.button
           type="button"
-          className={`heatmap-day${selectedDate === date ? ' selected' : ''}${pulseDate === date ? ' pulse' : ''}${date === today ? ' today' : ''}`}
+          className={`heatmap-day${selectedDate === date ? ' selected' : ''}${pulseDate === date ? ' pulse' : ''}${date === today ? ' today' : ''}${tappedDate === date ? ' tooltip-open' : ''}`}
           data-level={levelFor(count)}
           data-tooltip={tooltip}
           title={tooltip}
           aria-label={tooltip}
           aria-pressed={selectedDate === date}
-          onClick={() => onSelectDate(date)}
+          onClick={() => {
+            setTappedDate(date)
+            if (tooltipTimer.current !== undefined) window.clearTimeout(tooltipTimer.current)
+            tooltipTimer.current = window.setTimeout(() => setTappedDate(null), 1800)
+            onSelectDate(date)
+          }}
           initial={reduceMotion ? false : { opacity: 0, scale: 0.55 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: reduceMotion ? 0 : 0.18, delay: reduceMotion ? 0 : index * 0.006 }}
@@ -198,6 +209,21 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {tappedDate && (
+          <motion.div
+            className="heatmap-tap-tooltip"
+            role="status"
+            initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: 5 }}
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
+          >
+            {counts.get(tappedDate) ?? 0} {(counts.get(tappedDate) ?? 0) === 1 ? 'win' : 'wins'} on {formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="heatmap-footer">
         <span className="filter-hint">{selectedDate ? `Showing ${formatDate(selectedDate, { month: 'short', day: 'numeric' })} · click again to clear` : 'Click any past day to explore'}</span>

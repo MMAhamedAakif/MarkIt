@@ -8,11 +8,11 @@ The interface defaults to light mode. Use the round sun/moon control in the navi
 
 ## Journal experience
 
-The timeline has a glowing vertical spine with a node for each date. Cards in a date row are sorted earliest-to-latest and stay compact: a small time and edit/delete controls above the thumbnail, then a one-line title and note. Swipe a row horizontally to see more cards. Tap a card to open its full title, note, date, time, and photo, with edit and delete actions.
+The timeline is grouped into rounded, full-width date rows. Each row has a date header and a single horizontally scrollable line of cards, sorted earliest-to-latest. Cards show the time and edit/delete controls above a photo, then the title and note; tap a card for its full details or tap its photo to enlarge it. Swipe a row to see more cards.
 
-The heatmap shows the latest 52 weeks in GitHub contribution colors, with month labels, a less-to-more legend, and date/count tooltips. Click a past or current day to jump to and highlight its timeline row. The countdown chip shows the days until the next month and a ring for this month’s progress; it updates on load, when you return to the tab, and at midnight, then celebrates the new month.
+The heatmap shows about 53 weeks in a GitHub-style grid, with 7 weekday rows, month labels, and the latest week on the right. It keeps 12px squares on desktop and compact 11px squares in a horizontally scrollable mobile view. Hover or tap a day for its win count; click it to jump to and briefly highlight the matching timeline row. The **Less to More** legend uses the same contribution colors. Above the graph, the countdown chip shows the days until next month and a ring for this month’s progress; it updates on load, when you return to the tab, and at midnight.
 
-On mobile, use the slide-down navigation and floating **+** button. The heatmap scrolls horizontally to the latest weeks, date rows show a peek of the next card, and forms and win details open as bottom sheets. The sun/moon theme toggle switches between light and dark colors. Sections, date rows, and cards reveal as you scroll; the navigation follows the visible section, and the stats count up when they enter view. Saving a win adds a brief confetti burst. Animations respect your device’s reduced-motion preference.
+On mobile, use the slide-down navigation and floating **+** button. The heatmap scrolls horizontally to the latest weeks and date rows show a peek of the next card; forms and win details open as bottom sheets. The sun/moon theme toggle switches between light and dark colors. Sections and date rows fade up as they enter view, with subtle card hover effects. Saving a win adds a brief confetti burst. Animations respect your device’s reduced-motion preference.
 
 ## Supabase setup
 

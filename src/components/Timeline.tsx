@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CalendarDays, CirclePlus } from 'lucide-react'
 import type { Entry } from '../types'
 import { dateFromString, formatDate, toLocalDateString } from '../lib/dates'
@@ -11,6 +11,7 @@ type Props = {
   onEdit: (entry: Entry) => void
   onDelete: (id: string) => void
   onView: (entry: Entry) => void
+  onPhotoClick: (photoUrl: string) => void
   onAdd: () => void
 }
 
@@ -29,75 +30,40 @@ function DateRow({
   date,
   entries,
   selected,
-  index,
-  activeIndex,
-  active,
   today = false,
   onEdit,
   onDelete,
   onView,
+  onPhotoClick,
   onAdd,
 }: {
   date: string
   entries: Entry[]
   selected: boolean
-  index: number
-  activeIndex: number
-  active: boolean
   today?: boolean
   onEdit: Props['onEdit']
   onDelete: Props['onDelete']
   onView: Props['onView']
+  onPhotoClick: Props['onPhotoClick']
   onAdd: Props['onAdd']
 }) {
   const reduceMotion = useReducedMotion()
-  const passed = today || index < activeIndex
-  const scrollToRow = () => document.getElementById(`date-row-${date}`)?.scrollIntoView({
-    behavior: reduceMotion ? 'auto' : 'smooth',
-    block: 'center',
-  })
-
   return (
     <motion.div
       id={`date-row-${date}`}
       className={`timeline-group${today ? ' today-row' : ''}${selected ? ' selected-row' : ''}`}
-      variants={{
-        hidden: { opacity: 0, y: 14 },
-        visible: { opacity: 1, y: 0, transition: { duration: reduceMotion ? 0 : 0.32 } },
-      }}
-      initial={reduceMotion ? false : 'hidden'}
-      whileInView="visible"
+      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: reduceMotion ? 0 : 0.3 }}
       aria-current={selected ? 'date' : undefined}
     >
-      <button
-        type="button"
-        className={`timeline-node${passed ? ' passed' : ' upcoming'}${active ? ' active' : ''}${today ? ' today-node' : ''}`}
-        onClick={scrollToRow}
-        aria-label={`Jump to ${dateLabel(date)}${today ? ', today' : ''}`}
-        title={`Jump to ${dateLabel(date)}`}
-      >
-        <span className="timeline-node-dot" />
-        {today && <span className="timeline-today-label">Today</span>}
-      </button>
-      <motion.div
-        className="timeline-day-label"
-        variants={{
-          hidden: { opacity: 0, x: -12 },
-          visible: { opacity: 1, x: 0, transition: { duration: reduceMotion ? 0 : 0.25 } },
-        }}
-      >
+      <div className="timeline-day-label">
         <CalendarDays size={15} aria-hidden="true" />
         <span className="timeline-date-text">{dateLabel(date)}</span>
         <span className="day-count">{entries.length} {entries.length === 1 ? 'win' : 'wins'}</span>
-      </motion.div>
-      <motion.div
-        className="date-row-scroll"
-        variants={{
-          hidden: { opacity: 1 },
-          visible: { opacity: 1, transition: { delayChildren: reduceMotion ? 0 : 0.08, staggerChildren: reduceMotion ? 0 : 0.07 } },
-        }}
-      >
+      </div>
+      <div className="date-row-scroll">
         <AnimatePresence initial={false}>
           {entries.map((entry) => (
             <TimelineItem
@@ -106,6 +72,7 @@ function DateRow({
               onView={onView}
               onEdit={onEdit}
               onDelete={onDelete}
+              onPhotoClick={onPhotoClick}
             />
           ))}
         </AnimatePresence>
@@ -120,23 +87,14 @@ function DateRow({
             <CirclePlus size={19} /><span>+ Add</span>
           </button>
         )}
-      </motion.div>
+      </div>
     </motion.div>
   )
 }
 
-export default function Timeline({ entries, selectedDate, onEdit, onDelete, onView, onAdd }: Props) {
+export default function Timeline({ entries, selectedDate, onEdit, onDelete, onView, onPhotoClick, onAdd }: Props) {
   const [today] = useState(() => toLocalDateString(new Date()))
-  const [activeDate, setActiveDate] = useState(today)
-  const flowRef = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
-  const { scrollYProgress } = useScroll({
-    target: flowRef,
-    offset: ['start 72%', 'end 32%'],
-  })
-  const springProgress = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.3 })
-  const spineScale = useTransform(springProgress, [0, 1], [0.01, 1])
-
   const grouped = new Map<string, Entry[]>()
   for (const entry of entries) {
     const sameDayEntries = grouped.get(entry.date)
@@ -156,28 +114,6 @@ export default function Timeline({ entries, selectedDate, onEdit, onDelete, onVi
   const historicalGroups = [...grouped.entries()]
     .filter(([date]) => date !== today)
     .sort(([left], [right]) => right.localeCompare(left))
-  const rowDates = [today, ...historicalGroups.map(([date]) => date)]
-  const activeIndex = Math.max(0, rowDates.indexOf(activeDate))
-
-  useEffect(() => {
-    const flow = flowRef.current
-    if (!flow) return
-    const rows = [...flow.querySelectorAll<HTMLElement>('.timeline-group')]
-    if (!rows.length) return
-    const observer = new IntersectionObserver((observedRows) => {
-      const visibleRows = observedRows
-        .filter((row) => row.isIntersecting)
-        .sort((left, right) => {
-          const middle = window.innerHeight / 2
-          const leftCenter = left.boundingClientRect.top + left.boundingClientRect.height / 2
-          const rightCenter = right.boundingClientRect.top + right.boundingClientRect.height / 2
-          return Math.abs(leftCenter - middle) - Math.abs(rightCenter - middle)
-        })
-      if (visibleRows[0]) setActiveDate(visibleRows[0].target.id.replace('date-row-', ''))
-    }, { rootMargin: '-46% 0px -46% 0px' })
-    rows.forEach((row) => observer.observe(row))
-    return () => observer.disconnect()
-  }, [entries.length, selectedDate, today])
 
   useEffect(() => {
     if (!selectedDate) return
@@ -207,54 +143,42 @@ export default function Timeline({ entries, selectedDate, onEdit, onDelete, onVi
         </button>
       </div>
 
-      <div className="timeline-flow" ref={flowRef}>
-        <div className="timeline-spine-track" aria-hidden="true">
-          <motion.span
-            className="timeline-spine-progress"
-            style={{ scaleY: reduceMotion ? 1 : spineScale }}
-          />
+      <div className="today-section">
+        <div className="today-section-heading">
+          <div><p className="eyebrow">START HERE</p><h3>Today&apos;s wins</h3></div>
+          <span>{formatDate(today, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
         </div>
-        <div className="today-section">
-          <div className="today-section-heading">
-            <div><p className="eyebrow">START HERE</p><h3>Today&apos;s wins</h3></div>
-            <span>{formatDate(today, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-          </div>
+        <DateRow
+          date={today}
+          entries={grouped.get(today) ?? []}
+          selected={selectedDate === today}
+          today
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onView={onView}
+          onPhotoClick={onPhotoClick}
+          onAdd={onAdd}
+        />
+      </div>
+
+      <div className="timeline-history">
+        <div className="timeline-history-heading">
+          <h3>Timeline</h3>
+          <span>{historicalGroups.length ? 'One row per day' : 'Your earlier wins will appear here'}</span>
+        </div>
+        {historicalGroups.map(([date, groupEntries]) => (
           <DateRow
-            date={today}
-            entries={grouped.get(today) ?? []}
-            selected={selectedDate === today}
-            index={0}
-            activeIndex={activeIndex}
-            active={activeDate === today}
-            today
+            key={date}
+            date={date}
+            entries={groupEntries}
+            selected={selectedDate === date}
             onEdit={onEdit}
             onDelete={onDelete}
             onView={onView}
+            onPhotoClick={onPhotoClick}
             onAdd={onAdd}
           />
-        </div>
-
-        <div className="timeline-history">
-          <div className="timeline-history-heading">
-            <h3>Timeline</h3>
-            <span>{historicalGroups.length ? 'One row per day' : 'Your earlier wins will appear here'}</span>
-          </div>
-          {historicalGroups.map(([date, groupEntries], index) => (
-            <DateRow
-              key={date}
-              date={date}
-              entries={groupEntries}
-              selected={selectedDate === date}
-              index={index + 1}
-              activeIndex={activeIndex}
-              active={activeDate === date}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onView={onView}
-              onAdd={onAdd}
-            />
-          ))}
-        </div>
+        ))}
       </div>
     </motion.section>
   )
