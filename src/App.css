@@ -400,13 +400,6 @@ textarea:focus-visible {
   color: var(--text);
 }
 
-.task-sync-status {
-  margin-left: 4px;
-  color: var(--muted);
-  font-size: 8px;
-  font-weight: 500;
-}
-
 .task-list {
   display: grid;
   gap: 5px;
