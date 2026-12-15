@@ -113,6 +113,7 @@ export default function CommitForm({ open, initialEntry, initialDate, onClose, o
         exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: reduceMotion ? 0 : 0.22 }}
       >
+        <div className="mobile-sheet-handle" aria-hidden="true"><span /></div>
         <div className="form-modal-heading">
           <div>
             <p className="eyebrow">{initialEntry ? 'KEEP YOUR STORY UP TO DATE' : 'A MOMENT WORTH KEEPING'}</p>

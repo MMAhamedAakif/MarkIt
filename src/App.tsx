@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import confetti from 'canvas-confetti'
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion'
-import { ArrowDownToLine, ArrowUp, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Upload, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUp, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Plus, Upload, X } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import AuthPage from './components/AuthPage'
 import CommitForm from './components/CommitForm'
+import EntryModal from './components/EntryModal'
 import Heatmap from './components/Heatmap'
-import PhotoModal from './components/PhotoModal'
 import StatsCards from './components/StatsCards'
 import ThemeToggle from './components/ThemeToggle'
 import Timeline from './components/Timeline'
@@ -35,7 +35,7 @@ function App() {
   const [formDate, setFormDate] = useState(() => toLocalDateString(new Date()))
   const [formOpen, setFormOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null)
-  const [photoToView, setPhotoToView] = useState<string | null>(null)
+  const [entryToView, setEntryToView] = useState<Entry | null>(null)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [activeSection, setActiveSection] = useState('home')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -384,9 +384,10 @@ function App() {
             </summary>
             <div className="help-guide-content">
               <strong>How to use MARK</strong>
-              <p>Wins are grouped into horizontal date rows, with all of a day’s cards side by side. Start in Today’s wins, then scroll through your timeline or swipe a row to see more.</p>
-              <p>The heatmap opens in Month view with this month and a preview of next month. It rolls over automatically at the start of each month. Use the Month/Year toggle to switch to a 52-week view, and the arrows or Today button to browse.</p>
-              <p>Past heatmap days jump to and highlight that date in your timeline. Future days are dashed; click one to plan a win on that date. Cards show their time at the top and can be edited or deleted.</p>
+              <p>The year heatmap shows the last 52 weeks of wins. Hover a square for its date and count, or click it to jump to that day in the glowing timeline.</p>
+              <p>The countdown shows how many days remain until next month and its progress ring fills as the days pass. It updates on load, when you return to the tab, and at midnight.</p>
+              <p>Timeline cards are compact and sorted by time. Click a card to see its full title, note, date, time, and photo; edit or delete it from the detail view. Swipe a row on mobile to see more cards.</p>
+              <p>On mobile, use the floating plus button to mark a win. The navigation menu slides down, and the heatmap scrolls horizontally to the latest weeks.</p>
               <p>Sections and cards animate as you explore. Animations respect your device’s reduced-motion preference.</p>
               <p>Entries and private photos sync to your Supabase account when you’re online. Sign in on another device to see the same journal.</p>
               <p>Use the round sun/moon theme toggle to switch between light and dark. Your choice is saved on this device.</p>
@@ -422,6 +423,9 @@ function App() {
         </div>
         <input ref={importInput} className="sr-only" type="file" accept="application/json,.json" onChange={handleImport} aria-label="Import MARK backup" />
       </header>
+      <button type="button" className="mobile-mark-button" onClick={() => openNewEntry()} aria-label="Mark a win">
+        <Plus size={23} />
+      </button>
 
       <main className="main-content">
         <motion.section
@@ -471,6 +475,7 @@ function App() {
               <div><span>CURRENT STREAK</span><strong>{stats.currentStreak} <small>days</small></strong></div>
               <div><span>TOTAL WINS</span><strong>{stats.total.toLocaleString()}</strong></div>
               <div><span>ACTIVE DAYS</span><strong>{stats.activeDays.toLocaleString()}</strong></div>
+              <div><span>LONGEST STREAK</span><strong>{stats.longestStreak} <small>days</small></strong></div>
             </div>
             <div className="hero-actions">
               <button type="button" className="button button-primary hero-add" onClick={() => openNewEntry()}>
@@ -500,14 +505,13 @@ function App() {
           selectedDate={selectedDate}
           pulseDate={heatmapPulseDate}
           onSelectDate={(date) => setSelectedDate(selectedDate === date ? null : date)}
-          onSelectFuture={(date) => openNewEntry(date)}
         />
         <Timeline
           entries={userEntries}
           selectedDate={selectedDate}
           onEdit={openEditEntry}
           onDelete={handleDelete}
-          onPhotoClick={setPhotoToView}
+          onView={setEntryToView}
           onAdd={() => openNewEntry()}
         />
 
@@ -550,7 +554,20 @@ function App() {
         onSave={handleSave}
       />
       <AnimatePresence>
-        {photoToView && <PhotoModal photoUrl={photoToView} onClose={() => setPhotoToView(null)} />}
+        {entryToView && (
+          <EntryModal
+            entry={entryToView}
+            onClose={() => setEntryToView(null)}
+            onEdit={(entry) => {
+              setEntryToView(null)
+              openEditEntry(entry)
+            }}
+            onDelete={(id) => {
+              setEntryToView(null)
+              void handleDelete(id)
+            }}
+          />
+        )}
       </AnimatePresence>
     </div>
   )

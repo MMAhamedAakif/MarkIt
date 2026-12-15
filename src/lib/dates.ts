@@ -18,3 +18,11 @@ export function formatDate(value: string, options?: Intl.DateTimeFormatOptions):
     year: 'numeric',
   })
 }
+
+export function formatTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date
+    .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })
+    .replace(/\s*(a\.?m\.?|p\.?m\.?)$/i, (_, period: string) => ` ${period.replace(/\./g, '').toUpperCase()}`)
+}
