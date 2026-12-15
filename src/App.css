@@ -4824,3 +4824,79 @@ html {
     height: 40px;
   }
 }
+
+.heatmap-week {
+  position: relative;
+}
+
+.year-month-labels,
+.year-weeks-grid {
+  --heatmap-cell-size: 12px;
+}
+
+.year-month-labels .today-column-tick {
+  grid-row: 1;
+  z-index: 6;
+  align-self: end;
+  justify-self: center;
+  width: 2px;
+  height: 5px;
+  margin-bottom: -5px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 4px var(--accent);
+}
+
+.year-month-labels .month-year-label {
+  z-index: 1;
+  width: max-content;
+  color: var(--text);
+  font-weight: 700;
+  text-shadow: 0 0 4px var(--surface);
+}
+
+.heatmap-day.heatmap-future .heatmap-square {
+  border: 1px dashed rgba(27, 31, 35, 0.28);
+  background: transparent;
+  opacity: 0.55;
+}
+
+:root[data-theme="dark"] .heatmap-day.heatmap-future .heatmap-square {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: transparent;
+}
+
+.legend-upcoming {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 3px;
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.legend-square.legend-upcoming-square {
+  border: 1px dashed rgba(27, 31, 35, 0.35);
+  background: transparent;
+}
+
+:root[data-theme="dark"] .legend-square.legend-upcoming-square {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: transparent;
+}
+
+@media (max-width: 740px) {
+  .heatmap-footer {
+    flex-wrap: wrap;
+  }
+
+  .year-month-labels,
+  .year-weeks-grid {
+    --heatmap-cell-size: 11px;
+  }
+
+  .legend {
+    flex-wrap: wrap;
+  }
+}

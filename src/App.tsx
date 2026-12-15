@@ -385,10 +385,10 @@ function App() {
             </summary>
             <div className="help-guide-content">
               <strong>How to use MARK</strong>
-              <p>The year heatmap shows the last 12 months of wins. Hover or tap a square for its date and count, or click it to jump to that day in your timeline.</p>
+              <p>The heatmap shows this month and the previous 6 months in a GitHub-style grid. Hover or tap an upcoming square for its date; click a past or today square to jump to that day in your timeline.</p>
               <p>The countdown shows how many days remain until next month and its progress ring fills as the days pass. It updates on load, when you return to the tab, and at midnight.</p>
               <p>Each rounded date row has its wins sorted by time in a horizontal card line. Click a card for its full details, or tap its photo to enlarge it. Swipe a row on mobile to see more cards.</p>
-              <p>On mobile, use the floating plus button to mark a win. The navigation menu slides down, and the heatmap scrolls horizontally to the latest weeks.</p>
+              <p>On mobile, use the floating plus button to mark a win. The navigation menu slides down, and the heatmap scrolls horizontally through its seven months, starting near today.</p>
               <p>Sections and cards animate as you explore. Animations respect your device’s reduced-motion preference.</p>
               <p>Entries and private photos sync to your Supabase account when you’re online. Sign in on another device to see the same journal.</p>
               <p>Use the round sun/moon theme toggle to switch between light and dark. Your choice is saved on this device.</p>

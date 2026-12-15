@@ -35,6 +35,9 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
   const nextMonthLabel = nextMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
   const currentMonthLabel = thisMonth.toLocaleDateString(undefined, { month: 'long' })
   const monthProgress = now.getDate() / daysInMonth
+  const firstMonth = new Date(now.getFullYear(), now.getMonth() - 6, 1)
+  const firstMonthDay = toLocalDateString(firstMonth)
+  const lastMonthDay = toLocalDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0))
 
   const counts = useMemo(() => {
     const result = new Map<string, number>()
@@ -42,31 +45,67 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
     return result
   }, [entries])
 
-  const startOfCurrentWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay())
-  const yearStart = new Date(startOfCurrentWeek.getFullYear(), startOfCurrentWeek.getMonth(), startOfCurrentWeek.getDate() - 52 * 7)
-  const weeks = Array.from({ length: 53 }, (_, weekIndex) =>
-    Array.from({ length: 7 }, (_, dayIndex) =>
-      toLocalDateString(new Date(yearStart.getFullYear(), yearStart.getMonth(), yearStart.getDate() + weekIndex * 7 + dayIndex)),
-    ),
+  const gridStart = new Date(firstMonth.getFullYear(), firstMonth.getMonth(), 1 - firstMonth.getDay())
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+  const gridEnd = new Date(
+    lastDay.getFullYear(),
+    lastDay.getMonth(),
+    lastDay.getDate() + 6 - lastDay.getDay(),
   )
-  const monthLabels = weeks.flatMap((week, weekIndex) => {
-    const date = week.find((value) => value.endsWith('-01')) ?? (weekIndex === 0 ? week[0] : null)
-    if (!date) return []
-    const monthDate = new Date(`${date}T00:00:00`)
-    return [{
-      index: weekIndex,
-      label: monthDate.toLocaleDateString(undefined, { month: 'short' }),
-    }]
+  const weekCount = Math.floor((
+    Date.UTC(gridEnd.getFullYear(), gridEnd.getMonth(), gridEnd.getDate())
+    - Date.UTC(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate())
+  ) / (DAY_MS * 7)) + 1
+  const weeks = Array.from({ length: weekCount }, (_, weekIndex) =>
+    Array.from({ length: 7 }, (_, dayIndex) => {
+      const date = new Date(
+        gridStart.getFullYear(),
+        gridStart.getMonth(),
+        gridStart.getDate() + weekIndex * 7 + dayIndex,
+      )
+      const dateString = toLocalDateString(date)
+      return dateString >= firstMonthDay && dateString <= lastMonthDay ? dateString : null
+    }),
+  )
+  const todayWeekIndex = weeks.findIndex((week) => week.includes(today))
+  const monthLabels = Array.from({ length: 7 }, (_, monthIndex) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 6 + monthIndex, 1)
+    const previousDate = new Date(date.getFullYear(), date.getMonth() - 1, 1)
+    const yearChanged = monthIndex === 0
+      ? date.getFullYear() !== now.getFullYear()
+      : date.getFullYear() !== previousDate.getFullYear()
+    const weekIndex = Math.floor((
+      Date.UTC(date.getFullYear(), date.getMonth(), 1)
+      - Date.UTC(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate())
+    ) / (DAY_MS * 7))
+    const label = date.toLocaleDateString(undefined, { month: 'short' })
+      + (yearChanged ? ` ${date.getFullYear()}` : '')
+    return { weekIndex, label }
   })
 
   useEffect(() => {
-    const scrollToLatest = () => {
-      if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth
+    const scrollToToday = () => {
+      const scroll = scrollRef.current
+      const todayWeek = scroll?.querySelector<HTMLElement>(`[data-week-index="${todayWeekIndex}"]`)
+      if (!scroll || !todayWeek || scroll.scrollWidth <= scroll.clientWidth) {
+        if (scroll) scroll.scrollLeft = 0
+        return
+      }
+      const scrollLeft = scroll.scrollLeft + todayWeek.getBoundingClientRect().left - scroll.getBoundingClientRect().left
+      scroll.scrollLeft = Math.max(0, Math.min(
+        scrollLeft - scroll.clientWidth * 0.55,
+        scroll.scrollWidth - scroll.clientWidth,
+      ))
     }
-    scrollToLatest()
-    window.addEventListener('resize', scrollToLatest)
-    return () => window.removeEventListener('resize', scrollToLatest)
-  }, [])
+    const frame = window.requestAnimationFrame(scrollToToday)
+    const rolloverTimer = window.setTimeout(scrollToToday, 260)
+    window.addEventListener('resize', scrollToToday)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.clearTimeout(rolloverTimer)
+      window.removeEventListener('resize', scrollToToday)
+    }
+  }, [monthKey, today, todayWeekIndex])
 
   useEffect(() => () => {
     if (tooltipTimer.current !== undefined) window.clearTimeout(tooltipTimer.current)
@@ -97,32 +136,30 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
     }
   }, [])
 
-  const renderDay = (date: string, index: number) => {
+  const renderDay = (date: string | null, index: number) => {
+    if (!date) {
+      return <span key={`blank-${index}`} className="heatmap-cell heatmap-blank" aria-hidden="true" />
+    }
     const count = counts.get(date) ?? 0
     const future = date > today
-    const tooltip = `${count} ${count === 1 ? 'win' : 'wins'} on ${formatDate(date, { month: 'short', day: 'numeric', year: 'numeric' })}`
-    if (future) {
-      return (
-        <span key={date} className="heatmap-cell" aria-hidden="true">
-          <span className="heatmap-day heatmap-future" data-level="0"><span className="heatmap-square" /></span>
-        </span>
-      )
-    }
+    const formattedDate = formatDate(date, { month: 'short', day: 'numeric', year: 'numeric' })
+    const tooltip = future ? `Upcoming · ${formattedDate}` : `${count} ${count === 1 ? 'win' : 'wins'} on ${formattedDate}`
     return (
       <span className="heatmap-cell" key={date}>
         <motion.button
           type="button"
-          className={`heatmap-day${selectedDate === date ? ' selected' : ''}${pulseDate === date ? ' pulse' : ''}${date === today ? ' today' : ''}${tappedDate === date ? ' tooltip-open' : ''}`}
+          className={`heatmap-day${future ? ' heatmap-future' : ''}${selectedDate === date ? ' selected' : ''}${pulseDate === date ? ' pulse' : ''}${date === today ? ' today' : ''}${tappedDate === date ? ' tooltip-open' : ''}`}
           data-level={levelFor(count)}
+          data-date={date}
           data-tooltip={tooltip}
           title={tooltip}
           aria-label={tooltip}
-          aria-pressed={selectedDate === date}
+          aria-pressed={future ? undefined : selectedDate === date}
           onClick={() => {
             setTappedDate(date)
             if (tooltipTimer.current !== undefined) window.clearTimeout(tooltipTimer.current)
             tooltipTimer.current = window.setTimeout(() => setTappedDate(null), 1800)
-            onSelectDate(date)
+            if (!future) onSelectDate(date)
           }}
           initial={reduceMotion ? false : { opacity: 0, scale: 0.55 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -188,26 +225,57 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
       </div>
 
       <div className="heatmap-scroll" ref={scrollRef}>
-        <div className="heatmap-content">
-          <div className="weekday-labels" aria-hidden="true">
-            <span />
-            {WEEKDAYS.map((day, index) => <span key={day}>{index % 2 === 1 ? day : ''}</span>)}
-          </div>
-          <div className="weeks-wrap">
-            <div className="month-labels year-month-labels" aria-hidden="true">
-              {monthLabels.map(({ index, label }) => (
-                <span key={`${index}-${label}`} style={{ gridColumn: index + 1 }}>{label}</span>
-              ))}
+        <AnimatePresence initial={false} mode="wait">
+          <motion.div
+            className="heatmap-content"
+            key={monthKey}
+            initial={reduceMotion ? false : { opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, x: -16 }}
+            transition={{ duration: reduceMotion ? 0 : 0.22 }}
+          >
+            <div className="weekday-labels" aria-hidden="true">
+              <span />
+              {WEEKDAYS.map((day, index) => <span key={day}>{index % 2 === 1 ? day : ''}</span>)}
             </div>
-            <div className="weeks-grid year-weeks-grid">
-              {weeks.map((week, weekIndex) => (
-                <div className="heatmap-week" key={weekIndex}>
-                  {week.map((date, dayIndex) => renderDay(date, weekIndex * 7 + dayIndex))}
-                </div>
-              ))}
+            <div className="weeks-wrap">
+              <div
+                className="month-labels year-month-labels"
+                aria-hidden="true"
+                style={{ gridTemplateColumns: `repeat(${weekCount}, var(--heatmap-cell-size))` }}
+              >
+                {monthLabels.map(({ weekIndex, label }) => (
+                  <span
+                    className="month-year-label"
+                    key={`${weekIndex}-${label}`}
+                    style={{ gridColumn: weekIndex + 1 }}
+                  >
+                    {label}
+                  </span>
+                ))}
+                <span
+                  className="today-column-tick"
+                  style={{ gridColumn: todayWeekIndex + 1 }}
+                  aria-hidden="true"
+                />
+              </div>
+              <div
+                className="weeks-grid year-weeks-grid"
+                style={{ gridTemplateColumns: `repeat(${weekCount}, var(--heatmap-cell-size))` }}
+              >
+                {weeks.map((week, weekIndex) => (
+                  <div
+                    className={`heatmap-week${weekIndex === todayWeekIndex ? ' today-week' : ''}`}
+                    data-week-index={weekIndex}
+                    key={weekIndex}
+                  >
+                    {week.map((date, dayIndex) => renderDay(date, weekIndex * 7 + dayIndex))}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       <AnimatePresence>
@@ -220,16 +288,22 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
             exit={reduceMotion ? undefined : { opacity: 0, y: 5 }}
             transition={{ duration: reduceMotion ? 0 : 0.16 }}
           >
-            {counts.get(tappedDate) ?? 0} {(counts.get(tappedDate) ?? 0) === 1 ? 'win' : 'wins'} on {formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}
+            {tappedDate > today
+              ? `Upcoming · ${formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}`
+              : `${counts.get(tappedDate) ?? 0} ${(counts.get(tappedDate) ?? 0) === 1 ? 'win' : 'wins'} on ${formatDate(tappedDate, { month: 'short', day: 'numeric', year: 'numeric' })}`}
           </motion.div>
         )}
       </AnimatePresence>
 
       <div className="heatmap-footer">
         <span className="filter-hint">{selectedDate ? `Showing ${formatDate(selectedDate, { month: 'short', day: 'numeric' })} · click again to clear` : 'Click any past day to explore'}</span>
-        <div className="legend" aria-label="Less to more wins">
+        <div className="legend" aria-label="Less to more wins and upcoming days">
           <span>Less to More</span>
           {[0, 1, 2, 3, 4].map((level) => <span className="legend-square" data-level={level} key={level} />)}
+          <span className="legend-upcoming">
+            <span className="legend-square legend-upcoming-square" aria-hidden="true" />
+            Upcoming
+          </span>
         </div>
       </div>
       <span className="sr-only">Today is {formatDate(today, { month: 'long', day: 'numeric', year: 'numeric' })}.</span>
