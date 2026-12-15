@@ -11,7 +11,7 @@ type Props = {
   onEdit: (entry: Entry) => void
   onDelete: (id: string) => void
   onView: (entry: Entry) => void
-  onPhotoClick: (photoUrl: string) => void
+  onPhotoClick: (entry: Entry) => void
   onAdd: () => void
 }
 

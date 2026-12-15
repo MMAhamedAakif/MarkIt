@@ -37,7 +37,7 @@ function App() {
   const [formOpen, setFormOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null)
   const [entryToView, setEntryToView] = useState<Entry | null>(null)
-  const [photoToView, setPhotoToView] = useState<string | null>(null)
+  const [photoToView, setPhotoToView] = useState<Entry | null>(null)
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
   const [activeSection, setActiveSection] = useState('home')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -554,7 +554,22 @@ function App() {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {photoToView && <PhotoModal photoUrl={photoToView} onClose={() => setPhotoToView(null)} />}
+        {photoToView && (
+          <PhotoModal
+            entry={photoToView}
+            entries={userEntries.filter((entry) => entry.date === photoToView.date && entry.photoUrl)}
+            onClose={() => setPhotoToView(null)}
+            onEdit={(entry) => {
+              setPhotoToView(null)
+              openEditEntry(entry)
+            }}
+            onDelete={(id) => {
+              setPhotoToView(null)
+              void handleDelete(id)
+            }}
+            onNavigate={setPhotoToView}
+          />
+        )}
       </AnimatePresence>
     </div>
   )

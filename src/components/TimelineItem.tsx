@@ -9,7 +9,7 @@ type Props = {
   onView: (entry: Entry) => void
   onEdit: (entry: Entry) => void
   onDelete: (id: string) => void
-  onPhotoClick: (photoUrl: string) => void
+  onPhotoClick: (entry: Entry) => void
 }
 
 export default function TimelineItem({ entry, onView, onEdit, onDelete, onPhotoClick }: Props) {
@@ -77,7 +77,7 @@ export default function TimelineItem({ entry, onView, onEdit, onDelete, onPhotoC
           <button
             type="button"
             className="entry-photo-button"
-            onClick={(event) => { event.stopPropagation(); onPhotoClick(entry.photoUrl!) }}
+            onClick={(event) => { event.stopPropagation(); onPhotoClick(entry) }}
             aria-label={`Enlarge photo for ${entry.message}`}
             title="View photo"
           >
