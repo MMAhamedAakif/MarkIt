@@ -1830,6 +1830,155 @@ textarea {
   min-height: 350px;
 }
 
+.monthly-tasks {
+  min-height: 350px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--accent-soft) 38%, transparent), transparent 58%),
+    var(--surface);
+  box-shadow: 0 18px 50px rgba(5, 18, 10, 0.08);
+}
+
+.monthly-tasks-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.monthly-tasks-heading h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+
+.task-count {
+  min-width: 48px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 750;
+  text-align: center;
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.monthly-task {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--accent-soft));
+}
+
+.task-check,
+.task-delete,
+.monthly-task-form button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  cursor: pointer;
+}
+
+.task-check {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: #fff;
+  background: transparent;
+}
+
+.monthly-task.completed .task-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.task-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.monthly-task.completed .task-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.task-delete {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--muted);
+  background: transparent;
+  opacity: 0.72;
+}
+
+.task-delete:hover {
+  color: #bd4242;
+  background: color-mix(in srgb, #bd4242 10%, transparent);
+  opacity: 1;
+}
+
+.tasks-empty {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.monthly-task-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.monthly-task-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.monthly-task-form input:focus {
+  border-color: var(--accent);
+  outline: 3px solid color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.monthly-task-form button {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--accent);
+}
+
+.monthly-task-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .profile-glow {
   position: absolute;
   width: min(30vw, 310px);
@@ -2330,6 +2479,10 @@ textarea {
 
   .profile-visual {
     min-height: 285px;
+  }
+
+  .monthly-tasks {
+    min-height: 0;
   }
 
   .profile-avatar {
