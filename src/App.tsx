@@ -8,7 +8,6 @@ import CommitForm from './components/CommitForm'
 import EntryModal from './components/EntryModal'
 import Heatmap from './components/Heatmap'
 import PhotoModal from './components/PhotoModal'
-import StatsCards from './components/StatsCards'
 import ThemeToggle from './components/ThemeToggle'
 import Timeline from './components/Timeline'
 import { createBackup, parseBackup } from './lib/backup'
@@ -499,7 +498,6 @@ function App() {
           </aside>
         </motion.section>
 
-        <StatsCards stats={stats} />
         <Heatmap
           entries={userEntries}
           selectedDate={selectedDate}
