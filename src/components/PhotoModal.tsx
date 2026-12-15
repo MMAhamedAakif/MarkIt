@@ -39,7 +39,7 @@ export default function PhotoModal({ entry, entries, onClose, onEdit, onDelete, 
       const rightTime = Date.parse(right.createdAt)
       if (Number.isNaN(leftTime)) return Number.isNaN(rightTime) ? 0 : 1
       if (Number.isNaN(rightTime)) return -1
-      return leftTime - rightTime
+      return rightTime - leftTime
     })
   }, [entries, entry])
   const photoIndex = Math.max(0, photos.findIndex((photo) => photo.id === entry.id))

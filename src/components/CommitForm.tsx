@@ -79,7 +79,7 @@ export default function CommitForm({ open, initialEntry, initialDate, onClose, o
         ...(!removePhoto && photo ? { photo } : {}),
         ...(!removePhoto && initialEntry?.photoPath ? { photoPath: initialEntry.photoPath } : {}),
         ...(removePhoto ? { removePhoto: true } : {}),
-        createdAt: initialEntry?.createdAt ?? new Date().toISOString(),
+        createdAt: new Date().toISOString(),
       })
       onClose()
     } catch (reason) {

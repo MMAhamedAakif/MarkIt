@@ -107,7 +107,7 @@ export default function Timeline({ entries, selectedDate, onEdit, onDelete, onVi
       const rightTime = Date.parse(right.createdAt)
       if (Number.isNaN(leftTime)) return Number.isNaN(rightTime) ? 0 : 1
       if (Number.isNaN(rightTime)) return -1
-      return leftTime - rightTime
+      return rightTime - leftTime
     })
   }
   if (selectedDate && !grouped.has(selectedDate) && selectedDate !== today) grouped.set(selectedDate, [])
