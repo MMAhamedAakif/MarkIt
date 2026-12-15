@@ -158,11 +158,9 @@ export default function Heatmap({ entries, selectedDate, pulseDate, onSelectDate
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'USER_UPDATED' || event === 'SIGNED_IN') void loadTasks()
     })
-    const syncTimer = window.setInterval(() => void loadTasks(), 5000)
 
     return () => {
       active = false
-      window.clearInterval(syncTimer)
       subscription.unsubscribe()
     }
   }, [])
