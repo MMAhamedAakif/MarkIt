@@ -15,10 +15,14 @@ type Props = {
 }
 
 function dateLabel(date: string): string {
-  return dateFromString(date)
-    .toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })
-    .replace(',', ' ·')
-    .toUpperCase()
+  const parts = new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).formatToParts(dateFromString(date))
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((value) => value.type === type)?.value ?? ''
+  return `${part('weekday')} · ${part('month')} ${part('day')}, ${part('year')}`.toUpperCase()
 }
 
 function DateRow({
@@ -45,18 +49,33 @@ function DateRow({
     <motion.div
       id={`date-row-${date}`}
       className={`timeline-group${today ? ' today-row' : ''}${selected ? ' selected-row' : ''}`}
-      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      variants={{
+        hidden: { opacity: 0, y: 14 },
+        visible: { opacity: 1, y: 0, transition: { duration: reduceMotion ? 0 : 0.32 } },
+      }}
+      initial={reduceMotion ? false : 'hidden'}
+      whileInView="visible"
       viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: reduceMotion ? 0 : 0.35 }}
       aria-current={selected ? 'date' : undefined}
     >
-      <div className="timeline-day-label">
+      <motion.div
+        className="timeline-day-label"
+        variants={{
+          hidden: { opacity: 0, x: -12 },
+          visible: { opacity: 1, x: 0, transition: { duration: reduceMotion ? 0 : 0.25 } },
+        }}
+      >
         <CalendarDays size={15} aria-hidden="true" />
         <span className="timeline-date-text">{dateLabel(date)}</span>
         <span className="day-count">{entries.length} {entries.length === 1 ? 'win' : 'wins'}</span>
-      </div>
-      <div className="date-row-scroll">
+      </motion.div>
+      <motion.div
+        className="date-row-scroll"
+        variants={{
+          hidden: { opacity: 1 },
+          visible: { opacity: 1, transition: { delayChildren: reduceMotion ? 0 : 0.08, staggerChildren: reduceMotion ? 0 : 0.07 } },
+        }}
+      >
         <AnimatePresence initial={false}>
           {entries.map((entry) => (
             <TimelineItem
@@ -79,7 +98,7 @@ function DateRow({
             <CirclePlus size={19} /><span>+ Add</span>
           </button>
         )}
-      </div>
+      </motion.div>
     </motion.div>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import confetti from 'canvas-confetti'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowDownToLine, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Upload, X } from 'lucide-react'
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { ArrowDownToLine, ArrowUp, ArrowUpFromLine, CirclePlus, LoaderCircle, LogOut, Menu, Upload, X } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import AuthPage from './components/AuthPage'
 import CommitForm from './components/CommitForm'
@@ -32,6 +32,7 @@ function App() {
   const [authError, setAuthError] = useState('')
   const [entries, setEntries] = useState<Entry[]>([])
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const [formDate, setFormDate] = useState(() => toLocalDateString(new Date()))
   const [formOpen, setFormOpen] = useState(false)
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null)
   const [photoToView, setPhotoToView] = useState<string | null>(null)
@@ -42,6 +43,17 @@ function App() {
   const [trackingWordIndex, setTrackingWordIndex] = useState(0)
   const [heatmapPulseDate, setHeatmapPulseDate] = useState<string | null>(null)
   const reduceMotion = useReducedMotion()
+  const [isScrolled, setIsScrolled] = useState(false)
+  const [showBackToTop, setShowBackToTop] = useState(false)
+  const heroRef = useRef<HTMLElement>(null)
+  const profileVisualRef = useRef<HTMLElement>(null)
+  const { scrollYProgress, scrollY } = useScroll()
+  const { scrollYProgress: heroScrollProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  })
+  const glowY = useTransform(heroScrollProgress, [0, 1], [0, 42])
+  const avatarY = useTransform(heroScrollProgress, [0, 1], [0, 18])
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string>()
   const [profilePhotoOwnerId, setProfilePhotoOwnerId] = useState<string>()
   const [profilePhotoLoading, setProfilePhotoLoading] = useState(false)
@@ -56,6 +68,11 @@ function App() {
   const profilePhotoPath = session?.user.user_metadata.avatar_path
   const loading = Boolean(userId && loadedUserId !== userId)
   const legacyImported = Boolean(userId && localStorage.getItem(`mark-legacy-imported:${userId}`) === 'true')
+
+  useMotionValueEvent(scrollY, 'change', (value) => {
+    setIsScrolled(value > 12)
+    setShowBackToTop(value > 500)
+  })
 
   const refreshEntries = async () => {
     if (userId) setEntries(await getEntries())
@@ -160,8 +177,9 @@ function App() {
     return () => { active = false }
   }, [userId, profilePhotoPath])
 
-  const openNewEntry = () => {
+  const openNewEntry = (date = toLocalDateString(new Date())) => {
     setEditingEntry(null)
+    setFormDate(date)
     setFormOpen(true)
   }
 
@@ -327,7 +345,8 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      <motion.div className="scroll-progress" aria-hidden="true" style={{ scaleX: scrollYProgress }} />
+      <header className={`topbar${isScrolled ? ' scrolled' : ''}`}>
         <a className="brand" href="#home" aria-label="MARK home" onClick={() => { setSelectedDate(null); setActiveSection('home'); setMobileNavOpen(false) }}>
           <span className="brand-wordmark">MARK</span>
         </a>
@@ -346,6 +365,7 @@ function App() {
               onClick={() => { setActiveSection(id); setMobileNavOpen(false) }}
             >
               {label}
+              {activeSection === id && <motion.span className="nav-active-underline" layoutId="nav-active-underline" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
             </a>
           ))}
           <details
@@ -358,11 +378,16 @@ function App() {
               if (isOpen) setActiveSection('help')
             }}
           >
-            <summary className={`nav-link${activeSection === 'help' ? ' active' : ''}`}>Help</summary>
+            <summary className={`nav-link${activeSection === 'help' ? ' active' : ''}`}>
+              Help
+              {activeSection === 'help' && <motion.span className="nav-active-underline" layoutId="nav-active-underline" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+            </summary>
             <div className="help-guide-content">
               <strong>How to use MARK</strong>
               <p>Wins are grouped into horizontal date rows, with all of a day’s cards side by side. Start in Today’s wins, then scroll through your timeline or swipe a row to see more.</p>
-              <p>Use the heatmap to jump to and highlight a date. Cards reveal their photo, note, and time, and can be edited or deleted. Sections and cards animate as you explore.</p>
+              <p>The heatmap opens in Month view with this month and a preview of next month. It rolls over automatically at the start of each month. Use the Month/Year toggle to switch to a 52-week view, and the arrows or Today button to browse.</p>
+              <p>Past heatmap days jump to and highlight that date in your timeline. Future days are dashed; click one to plan a win on that date. Cards show their time at the top and can be edited or deleted.</p>
+              <p>Sections and cards animate as you explore. Animations respect your device’s reduced-motion preference.</p>
               <p>Entries and private photos sync to your Supabase account when you’re online. Sign in on another device to see the same journal.</p>
               <p>Use the round sun/moon theme toggle to switch between light and dark. Your choice is saved on this device.</p>
               <p>Use “Import my old local data” once on the device that has your IndexedDB journal. JSON backups can be exported without photos.</p>
@@ -384,7 +409,7 @@ function App() {
           </details>
         </nav>
         <div className="top-actions">
-          <button type="button" className="button button-primary nav-mark-button" onClick={openNewEntry}>
+          <button type="button" className="button button-primary nav-mark-button" onClick={() => openNewEntry()}>
             <CirclePlus size={16} /><span>Mark a win</span>
           </button>
           <ThemeToggle theme={theme} onToggle={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
@@ -402,6 +427,7 @@ function App() {
         <motion.section
           className="intro hero-section"
           id="home"
+          ref={heroRef}
           initial={reduceMotion ? false : { opacity: 0, y: 22 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: reduceMotion ? 0 : 0.55 }}
@@ -447,15 +473,15 @@ function App() {
               <div><span>ACTIVE DAYS</span><strong>{stats.activeDays.toLocaleString()}</strong></div>
             </div>
             <div className="hero-actions">
-              <button type="button" className="button button-primary hero-add" onClick={openNewEntry}>
+              <button type="button" className="button button-primary hero-add" onClick={() => openNewEntry()}>
                 <CirclePlus size={17} /> Mark a win
               </button>
               <a className="button button-secondary" href="#timeline" onClick={() => setActiveSection('timeline')}>View timeline</a>
             </div>
           </div>
-          <aside className="profile-visual" aria-label="Your profile">
-            <div className="profile-glow" />
-            <div className="profile-avatar">
+          <aside className="profile-visual" aria-label="Your profile" ref={profileVisualRef}>
+            <motion.div className="profile-glow" style={{ y: reduceMotion ? 0 : glowY }} />
+            <motion.div className="profile-avatar" style={{ y: reduceMotion ? 0 : avatarY }}>
               {profilePhotoOwnerId === userId && profilePhotoUrl
                 ? <img src={profilePhotoUrl} alt="Your profile" />
                 : <div className="profile-initials">{initials}</div>}
@@ -463,7 +489,7 @@ function App() {
                 {profilePhotoLoading ? <LoaderCircle size={17} className="spin" /> : <Upload size={16} />}
               </button>
               <input ref={profilePhotoInput} className="sr-only" type="file" accept="image/*" onChange={handleProfilePhotoChange} aria-label="Upload profile photo" />
-            </div>
+            </motion.div>
             <p className="profile-caption">{profilePhotoLoading ? 'UPDATING PHOTO…' : 'YOUR STORY, YOUR WAY'}</p>
           </aside>
         </motion.section>
@@ -474,6 +500,7 @@ function App() {
           selectedDate={selectedDate}
           pulseDate={heatmapPulseDate}
           onSelectDate={(date) => setSelectedDate(selectedDate === date ? null : date)}
+          onSelectFuture={(date) => openNewEntry(date)}
         />
         <Timeline
           entries={userEntries}
@@ -481,7 +508,7 @@ function App() {
           onEdit={openEditEntry}
           onDelete={handleDelete}
           onPhotoClick={setPhotoToView}
-          onAdd={openNewEntry}
+          onAdd={() => openNewEntry()}
         />
 
         {loading && <div className="loading-indicator"><LoaderCircle className="spin" size={17} /> Loading your wins…</div>}
@@ -497,10 +524,28 @@ function App() {
         <span>MARK</span><span>Every win counts. Mark it.</span><span>Made for your own kind of progress.</span>
       </footer>
 
+      <AnimatePresence>
+        {showBackToTop && (
+          <motion.button
+            type="button"
+            className="back-to-top"
+            aria-label="Back to top"
+            onClick={() => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })}
+            initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: 12, scale: 0.9 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
+          >
+            <ArrowUp size={18} />
+          </motion.button>
+        )}
+      </AnimatePresence>
+
       <CommitForm
-        key={editingEntry?.id ?? 'new'}
+        key={editingEntry?.id ?? `new-${formDate}`}
         open={formOpen}
         initialEntry={editingEntry}
+        initialDate={formDate}
         onClose={() => setFormOpen(false)}
         onSave={handleSave}
       />

@@ -22,23 +22,20 @@ export default function TimelineItem({ entry, onEdit, onDelete, onPhotoClick }: 
     <motion.article
       layout
       className="timeline-item"
-      initial={reduceMotion ? false : { opacity: 0, scale: 0.94, y: 8 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
+      variants={{
+        hidden: { opacity: 0, x: 20, scale: 0.98 },
+        visible: { opacity: 1, x: 0, scale: 1, transition: { duration: reduceMotion ? 0 : 0.28 } },
+      }}
       exit={reduceMotion ? undefined : { opacity: 0, scale: 0.82, y: -8 }}
       transition={{ duration: reduceMotion ? 0 : 0.24 }}
-      whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
+      whileHover={reduceMotion ? undefined : { y: -4, rotateX: 1.5, rotateY: -1.5 }}
+      style={{ transformPerspective: 800 }}
     >
       <div className="entry-card">
-        {entry.photoUrl ? (
-          <button type="button" className="entry-photo-button" onClick={() => onPhotoClick(entry.photoUrl!)} aria-label={`View photo for ${entry.message}`}>
-            <img className="entry-photo" src={entry.photoUrl} alt="" />
-            <span>View photo</span>
-          </button>
-        ) : (
-          <div className="entry-photo-placeholder" aria-hidden="true"><Image size={20} /></div>
-        )}
-        <div className="entry-card-body">
+        <div className="entry-card-top">
+          {time
+            ? <p className="entry-time"><Clock3 size={12} />{time}</p>
+            : <span />}
           <div className="entry-actions">
             <button type="button" className="text-icon-button" onClick={() => onEdit(entry)} aria-label={`Edit ${entry.message}`}>
               <Pencil size={14} /><span>Edit</span>
@@ -53,9 +50,18 @@ export default function TimelineItem({ entry, onEdit, onDelete, onPhotoClick }: 
               </button>
             )}
           </div>
+        </div>
+        {entry.photoUrl ? (
+          <button type="button" className="entry-photo-button" onClick={() => onPhotoClick(entry.photoUrl!)} aria-label={`View photo for ${entry.message}`}>
+            <img className="entry-photo" src={entry.photoUrl} alt="" />
+            <span>View photo</span>
+          </button>
+        ) : (
+          <div className="entry-photo-placeholder" aria-hidden="true"><Image size={20} /></div>
+        )}
+        <div className="entry-card-body">
           <h3 className="entry-message">{entry.message}</h3>
           {entry.note && <p className="entry-note">{entry.note}</p>}
-          {time && <p className="entry-time"><Clock3 size={12} />{time}</p>}
         </div>
       </div>
     </motion.article>

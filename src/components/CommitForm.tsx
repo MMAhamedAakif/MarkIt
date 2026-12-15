@@ -8,15 +8,16 @@ import { resizePhoto } from '../lib/photos'
 type Props = {
   open: boolean
   initialEntry: Entry | null
+  initialDate?: string
   onClose: () => void
   onSave: (entry: Entry) => Promise<void>
 }
 
-export default function CommitForm({ open, initialEntry, onClose, onSave }: Props) {
+export default function CommitForm({ open, initialEntry, initialDate, onClose, onSave }: Props) {
   const reduceMotion = useReducedMotion()
   const [message, setMessage] = useState(initialEntry?.message ?? '')
   const [note, setNote] = useState(initialEntry?.note ?? '')
-  const [date, setDate] = useState(() => initialEntry?.date ?? toLocalDateString(new Date()))
+  const [date, setDate] = useState(() => initialEntry?.date ?? initialDate ?? toLocalDateString(new Date()))
   const [photo, setPhoto] = useState<Blob | undefined>(initialEntry?.photo)
   const [removePhoto, setRemovePhoto] = useState(false)
   const [photoPreview, setPhotoPreview] = useState<string | undefined>(() => initialEntry?.photoUrl ?? (initialEntry?.photo ? URL.createObjectURL(initialEntry.photo) : undefined))

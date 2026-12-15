@@ -10,7 +10,9 @@ The interface defaults to light mode. Use the round sun/moon control in the navi
 
 The timeline is grouped into horizontal date rows. Each date has a compact, swipeable row of wins with photo thumbnails, notes, and times; use **Today’s wins** at the top to add something from today. If a row is wider than the screen, scroll it sideways. Selecting a heatmap square takes you to and highlights that date’s row.
 
-The heatmap uses five green activity levels and includes a less-to-more legend. The sun/moon theme toggle switches between light and dark colors. Sections and cards reveal as you scroll, the hero and stats animate on load, and saving a win adds a brief confetti burst. Animations respect your device’s reduced-motion preference.
+The heatmap opens in **Month** view, with the current month and next month side by side (stacked on smaller screens). Past and current days use five GitHub contribution colors; future dates are dashed. Click a past day to jump to its timeline row, or click a future day to open **Mark a win** with that date prefilled. The view rolls over automatically when a new month begins. Use the arrows to browse months, **Today** to return to the current month, or switch to **Year** for the 52-week view.
+
+The sun/moon theme toggle switches between light and dark colors. Sections, date rows, and cards reveal as you scroll; the navigation follows the visible section, and the stats count up when they enter view. Saving a win adds a brief confetti burst. Animations respect your device’s reduced-motion preference.
 
 ## Supabase setup
 
